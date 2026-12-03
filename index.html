@@ -543,6 +543,7 @@
   .cc-mid{position:relative;z-index:1}
   .cc-lbl{font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:.1em}
   .cc-val{font-size:26px;font-weight:750;letter-spacing:-.02em;text-shadow:0 1px 3px rgba(0,0,0,.3)}
+  .cc-inst{margin-top:1px;font-size:13px;font-weight:500;opacity:.82;text-shadow:0 1px 2px rgba(0,0,0,.25)}
   .cc-small{font-size:11.5px;opacity:.9;position:relative;z-index:1;padding:0 16px}
   .front .cc-small{padding:0}
   .cc-st{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.25)}
@@ -2492,13 +2493,16 @@
       const f = cardFaceInfo(card, mk, items);
       const {close, due} = invoiceDates(mk, card);
       const paid = isPaid(card, mk);
+      // quanto desta fatura vem de compras parceladas (parcelas de 2x ou mais)
+      const instTot = f.inv.reduce((s, i) => s + (i.of > 1 && i.cents > 0 ? i.cents : 0), 0);
       const status = !f.tot ? ["Sem fatura",""] : paid ? ["Paga","ok"] : (today >= close ? ["Fechada","closed"] : ["Aberta",""]);
       const el = h("div", {class:"ccard" + (layer === 0 ? " top" : "") + (flipped.has(card.id) && layer === 0 ? " flipped" : ""), style:`--l:${layer};--c1:${skin[0]};--c2:${skin[1]};--c3:${skin[2]}`},
         h("div", {class:"ccard-in"},
           h("div", {class:"face front"},
             h("div", {class:"cc-row"}, h("span", {class:"cc-name", text:card.name}), h("span", {class:"cc-nfc"}, icon("nfc"))),
             h("div", {class:"cc-chip"}),
-            h("div", {class:"cc-mid"}, h("div", {class:"cc-lbl", text:`Fatura de ${keyLabel(mk, {month:"short"}).replace(".", "")}`}), h("div", {class:"cc-val num", text:brl(f.tot)})),
+            h("div", {class:"cc-mid"}, h("div", {class:"cc-lbl", text:`Fatura de ${keyLabel(mk, {month:"short"}).replace(".", "")}`}), h("div", {class:"cc-val num", text:brl(f.tot)}),
+              instTot > 0 ? h("div", {class:"cc-inst num", text:`${brl(instTot)} em parcelas`}) : null),
             h("div", {class:"cc-row"}, h("span", {class:"cc-small", text:`Fecha ${fmt(close)} · vence ${fmt(due)}`}), h("span", {class:"cc-st " + status[1], text:status[0]}))),
           h("div", {class:"face back"},
             h("div", {class:"cc-band"}),
