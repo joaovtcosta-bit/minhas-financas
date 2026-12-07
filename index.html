@@ -83,6 +83,7 @@
   .caption{font-size:15px;color:var(--muted)}
   .recv-tag{display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;
     color:#6ee7a8;background:rgba(25,158,112,.16);border:1px solid rgba(110,231,168,.28);vertical-align:1px;white-space:nowrap}
+  .recv-tag.done{color:var(--muted);background:transparent;border-color:rgba(255,255,255,.14)}
   .cash-line{margin-top:3px;font-size:13px;color:var(--muted)}
   .legend{margin-top:14px;display:grid;gap:6px;font-size:15px;color:#c7c7cc}
   .legend span{display:flex;align-items:center;gap:10px}
@@ -2239,9 +2240,13 @@
     $("vOut").textContent = brl(outC);
     $("vBal").textContent = brl(inC - outC + adj);
     // etiqueta "A receber" quando a outra pessoa te deve neste mês; "Na conta" mostra o dinheiro que de fato se moveu
-    $("recvTag").hidden = !(adj > 0);
-    $("recvTag").textContent = `A receber ${brl(adj)}`;
-    $("recvTag").title = `${name()} te deve ${brl(adj)} da divisão deste mês`;
+    // etiqueta = o mesmo saldo que a aba Divisão mostra neste mês (meses anteriores em aberto + este mês − acertos)
+    const dv = profile.divInBalance ? divisionState(mk) : {total:0, monthNet:0};
+    const owed = dv.total, settledNow = owed <= 0 && dv.monthNet > 0;
+    $("recvTag").hidden = !(owed > 0 || settledNow);
+    $("recvTag").classList.toggle("done", settledNow);
+    $("recvTag").textContent = owed > 0 ? `A receber ${brl(owed)}` : "Recebido";
+    $("recvTag").title = owed > 0 ? `${name()} te deve ${brl(owed)} (igual à aba Divisão)` : `${name()} já acertou a divisão deste mês`;
     $("cashLine").hidden = adj === 0;
     $("cashLine").textContent = `Na conta: ${brl(inC - outC)}`;
     const C = 2*Math.PI*52;
