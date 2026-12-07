@@ -1749,6 +1749,12 @@
 
   // Lançamentos do mês fora do cartão (compras dela não entram: não saíram do seu bolso)
   const monthTxs = mk => [...txs.filter(t => !t.ext && !isCard(t) && !isPartner(t) && (t.date||"").startsWith(mk)), ...recurringTxs(mk)];
+  // Dinheiro do mês para o saldo do Resumo: igual a monthTxs, mas com "Contar a divisão no saldo" ligado o acerto
+  // conta no mês que ele acertou (settle), mesmo que o Pix tenha caído depois (ex.: acerto de novembro pago em 07/12).
+  const settleKey = t => profile.divInBalance && /^\d{4}-\d{2}$/.test(t.settle || "") ? t.settle : (t.date || "").slice(0,7);
+  const cashTxs = mk => [
+    ...txs.filter(t => !t.ext && !isCard(t) && !isPartner(t) && (isSettle(t) ? settleKey(t) === mk : (t.date||"").startsWith(mk))),
+    ...recurringTxs(mk)];
 
   // ---------- Regras da divisão ----------
   // Cada parcela conta no mês em que é cobrada (+1 mês por parcela), para os dois lados:
@@ -1798,9 +1804,9 @@
       const v = i.who === "me" ? i.share : -i.share;
       ev.push({day: card ? cardDay(card) : dayOf(t), v, label: `${i.who === "me" ? "A receber" : "A pagar"}: ${t.desc || t.cat}`});
     }
-    for (const t of monthTxs(mk)) if (isSettle(t)){
+    for (const t of cashTxs(mk)) if (isSettle(t)){
       const v = t.type === "in" ? -t.cents : t.cents;
-      ev.push({day: Math.min(dim, Number(t.date.slice(8,10))), v, label: "Acerto da divisão"});
+      ev.push({day: t.date.startsWith(mk) ? Math.min(dim, Number(t.date.slice(8,10))) : dim, v, label: "Acerto da divisão"});
     }
     return {adj: ev.reduce((s, e) => s + e.v, 0), ev};
   }
@@ -2124,7 +2130,7 @@
   // Entradas/saídas em dinheiro de um mês (a fatura conta pelo valor cheio, no mês do vencimento)
   function monthTotals(mk, items){
     let inC = 0, outC = 0;
-    for (const t of monthTxs(mk)) t.type === "in" ? inC += t.cents : outC += t.cents;
+    for (const t of cashTxs(mk)) t.type === "in" ? inC += t.cents : outC += t.cents;
     const inv = items.filter(i => i.key === mk).reduce((s,i) => s + i.cents, 0);
     return { inC: inC + Math.max(0, -inv), outC: outC + Math.max(0, inv) };
   }
@@ -2247,7 +2253,7 @@
     $("recvTag").classList.toggle("done", settledNow);
     $("recvTag").textContent = owed > 0 ? `A receber ${brl(owed)}` : "Recebido";
     $("recvTag").title = owed > 0 ? `${name()} te deve ${brl(owed)} (igual à aba Divisão)` : `${name()} já acertou a divisão deste mês`;
-    $("cashLine").hidden = adj === 0;
+    $("cashLine").hidden = !profile.divInBalance || (adj === 0 && !dv.monthNet && !dv.settles.length);
     $("cashLine").textContent = `Na conta: ${brl(inC - outC)}`;
     const C = 2*Math.PI*52;
     const spent = Math.max(0, outC - adj);
@@ -2326,11 +2332,12 @@
   function balanceEvents(mk, items){
     const [y,m] = mk.split("-").map(Number), dim = daysIn(y,m);
     const days = Array.from({length: dim + 1}, () => ({net:0, ev:[]}));
-    for (const t of monthTxs(mk)){
-      const d = Math.min(dim, Number(t.date.slice(8,10)));
+    for (const t of cashTxs(mk)){
+      const late = !t.date.startsWith(mk);   // acerto deste mês pago depois: fica no último dia
+      const d = late ? dim : Math.min(dim, Number(t.date.slice(8,10)));
       const v = t.type === "in" ? t.cents : -t.cents;
       days[d].net += v;
-      days[d].ev.push({kind: t.type === "in" ? "pay" : "out", label: t.desc || t.cat, v});
+      days[d].ev.push({kind: t.type === "in" ? "pay" : "out", label: late ? `${t.desc || t.cat} (em ${dayLabel(t.date)})` : t.desc || t.cat, v});
     }
     const groups = new Map();
     for (const i of items) if (i.key === mk){ const g = groups.get(i.card.id) || {card:i.card, tot:0}; g.tot += i.cents; groups.set(i.card.id, g); }
