@@ -330,6 +330,11 @@
 
   /* ---------- Configurações ---------- */
   .set-group{background:var(--raised);border-radius:18px;overflow:hidden}
+  .pc-h{margin:22px 4px 6px;font-size:15px;font-weight:650}
+  .set-row.pc-row{grid-template-columns:auto minmax(0,1fr) minmax(140px,48%);cursor:default}
+  .pc-row .set-title{display:flex;flex-direction:column;min-width:0}
+  .pc-row .set-title small{white-space:nowrap}
+  .pc-sel{width:100%;min-height:40px;font-size:15px}
   .set-row{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;width:100%;padding:11px 14px;
     border:0;background:transparent;text-align:left;cursor:pointer;color:var(--text)}
   .set-row+.set-row{border-top:1px solid rgba(255,255,255,.07)}
@@ -1505,6 +1510,8 @@
       paid: p.paid || {},
       partnerName: p.partnerName && p.partnerName !== "Namorada" ? p.partnerName : "",
       divInBalance: p.divInBalance !== false,   // conta a Divisão no saldo do Resumo (padrão: sim)
+      // categoria da outra pessoa -> sua categoria (ex.: {"Cachorros": "Dogs"}); vale para o que vem da conta dela
+      catMap: p.catMap && typeof p.catMap === "object" && !Array.isArray(p.catMap) ? p.catMap : {},
       myName: p.myName || "",
       accent: ["laranja","menta","azul"].includes(p.accent) ? p.accent : "laranja",
       recurring: Array.isArray(p.recurring) ? p.recurring : [],
@@ -1746,7 +1753,21 @@
   // monta a lista usada pelos cálculos; as fixas vão até o mês atual ou o mês que você está vendo, o que vier depois
   function rebuildTxs(){
     const nowK = monthKey(new Date()), viewK = monthKey(view), until = viewK > nowK ? viewK : nowK;
-    txs = [...ownTxs, ...fixedTxs(until), ...partnerFixedTxs(until)];
+    const cm = profile.catMap || {};
+    const mapCat = t => t.ext && cm[t.cat] && cm[t.cat] !== t.cat ? {...t, cat: cm[t.cat], catOrig: t.cat} : t;
+    txs = [...ownTxs.map(mapCat), ...fixedTxs(until), ...partnerFixedTxs(until).map(mapCat)];
+  }
+  // categorias de gasto que vêm da conta da outra pessoa e que você não tem (ou que já ligou a uma sua)
+  function partnerCats(){
+    const mine = new Set(catsFor("out").map(c => c.name.toLowerCase()));
+    const out = new Map();
+    for (const t of txs) if (t.ext && !isSettle(t) && t.type === "out"){
+      const raw = t.catOrig || t.cat;
+      if (!raw || raw === SETTLE_CAT) continue;
+      if (t.catOrig || !mine.has(raw.toLowerCase())) out.set(raw, (out.get(raw) || 0) + 1);
+    }
+    for (const k in profile.catMap || {}) if (!out.has(k)) out.set(k, 0);
+    return [...out].sort((a, b) => a[0].localeCompare(b[0], "pt-BR"));
   }
 
   // Lançamentos do mês fora do cartão (compras dela não entram: não saíram do seu bolso)
@@ -3906,7 +3927,33 @@
       h("div", {class:"hint", style:"margin:0 4px 12px", text:"Toque numa categoria para mudar o nome ou o ícone. Ao excluir, os lançamentos dela vão para “Outros”."}),
       h("div", {class:"set-group"},
         catsFor(type).map((c, i) => { const n = catUse(type, c.name); return setRow(catIcon(type, c.name), c.name, [type === "out" && c.need ? "essencial" : "", n ? String(n) : ""].filter(Boolean).join(" · "), () => go(`cat:${type}:${i}`)); }),
-        addRow("Nova categoria", () => go(`cat:${type}:new`)))
+        addRow("Nova categoria", () => go(`cat:${type}:new`))),
+      type === "out" ? partnerCatsBlock() : null
+    ];
+  }
+  // "Categorias de <outra pessoa>": escolhe em qual categoria sua entra cada categoria que só ela tem
+  function partnerCatsBlock(){
+    const list = partnerCats();
+    if (!list.length) return null;
+    const mine = catsFor("out").map(c => c.name);
+    return [
+      h("h4", {class:"pc-h", text:`Categorias de ${name()}`}),
+      h("div", {class:"hint", style:"margin:0 4px 10px", text:`Categorias que ${nameL()} usa e você não tem. Escolha em qual categoria sua cada uma entra nos seus gastos (vale também para o que ela já lançou).`}),
+      h("div", {class:"set-group"}, list.map(([raw, n]) => {
+        const sel = h("select", {class:"pc-sel", "aria-label":`Categoria sua para ${raw}`},
+          h("option", {value:"", text:"Manter igual"}),
+          mine.map(m => h("option", {value:m, text:m})));
+        sel.value = (profile.catMap || {})[raw] || "";
+        sel.addEventListener("change", async () => {
+          const next = {...(profile.catMap || {})};
+          if (sel.value) next[raw] = sel.value; else delete next[raw];
+          if (await saveProfile({...profile, catMap: next})) toast(sel.value ? `“${raw}” agora entra em ${sel.value}` : `“${raw}” fica como está`);
+        });
+        return h("div", {class:"set-row pc-row"},
+          h("span", {class:"set-icon"}, icon("tag")),
+          h("span", {class:"set-title"}, raw, n ? h("small", {class:"sw-sub", text: plural(n, "lançamento", "lançamentos")}) : null),
+          sel);
+      }))
     ];
   }
   function pageCat(type, idx){
@@ -3937,7 +3984,9 @@
       const renamed = !isNew && nm !== c.name;
       const recurring = renamed && type === "in" ? profile.recurring.map(r => r.cat === c.name ? {...r, cat:nm} : r) : profile.recurring;
       const fixed = renamed && type === "out" ? profile.fixed.map(f => f.cat === c.name ? {...f, cat:nm} : f) : profile.fixed;
-      if (!await saveProfile({...profile, cats:{...profile.cats, [type]: next}, recurring, fixed})) return;
+      // ligação de categorias da outra pessoa acompanha a renomeação
+      const catMap = renamed && type === "out" ? Object.fromEntries(Object.entries(profile.catMap || {}).map(([k, v]) => [k, v === c.name ? nm : v])) : profile.catMap;
+      if (!await saveProfile({...profile, cats:{...profile.cats, [type]: next}, recurring, fixed, catMap})) return;
       if (renamed){
         const affected = txs.filter(t => !t.ext && t.type === type && t.cat === c.name && !isSettle(t));
         if (affected.length){ toast(`Atualizando ${plural(affected.length, "lançamento", "lançamentos")}…`); await updateTxs(affected, {cat:nm}); }
@@ -3948,7 +3997,8 @@
       const next = list.filter((_, i) => i !== Number(idx));
       const recurring = type === "in" ? profile.recurring.map(r => r.cat === c.name ? {...r, cat:"Outros"} : r) : profile.recurring;
       const fixed = type === "out" ? profile.fixed.map(f => f.cat === c.name ? {...f, cat:"Outros"} : f) : profile.fixed;
-      if (!await saveProfile({...profile, cats:{...profile.cats, [type]: next}, recurring, fixed})) return;
+      const catMap = type === "out" ? Object.fromEntries(Object.entries(profile.catMap || {}).filter(([, v]) => v !== c.name)) : profile.catMap;
+      if (!await saveProfile({...profile, cats:{...profile.cats, [type]: next}, recurring, fixed, catMap})) return;
       const affected = txs.filter(t => !t.ext && t.type === type && t.cat === c.name && !isSettle(t));
       if (affected.length){ toast(`Movendo ${plural(affected.length, "lançamento", "lançamentos")} para Outros…`); await updateTxs(affected, {cat:"Outros"}); }
       toast("Categoria excluída"); go(back);
