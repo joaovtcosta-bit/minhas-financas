@@ -630,6 +630,16 @@
   .bc-cur{min-width:2px}
   .bc-v{font-weight:700;text-align:right;white-space:nowrap}
   .bc-row .delta{text-align:right}
+  .bc-click{cursor:pointer;border-radius:10px;margin:-4px -6px;padding:4px 6px;-webkit-tap-highlight-color:transparent}
+  .bc-click:hover,.bc-click.open{background:rgba(255,255,255,.05)}
+  .bc-click:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .bc-det{display:grid;gap:2px;margin:2px 0 6px;padding:4px 0 4px 12px;border-left:2px solid rgba(255,255,255,.12)}
+  .bc-it{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:7px 6px;border:0;border-radius:8px;
+    background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left}
+  button.bc-it{cursor:pointer} button.bc-it:hover{background:rgba(255,255,255,.05)}
+  .bc-it-txt{display:flex;flex-direction:column;min-width:0}
+  .bc-it-txt b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bc-it-txt small{color:var(--muted);font-size:12px}
   .col-stack{display:grid;gap:12px;align-content:start} .col-stack .card{margin:0}
   /* essencial */
   .nw{display:flex;align-items:center;gap:16px;margin-top:10px}
@@ -3410,6 +3420,7 @@
   }
 
   let anaSub = "io", aioN = 12, runDays = 90, bcPer = "m", mcMonths = 3, mcSort = {k:"total", dir:-1};
+  let bcOpen = null;   // categoria aberta em "Por categoria" (mostra os gastos dela)
   document.querySelectorAll("#anaTabs button").forEach(b => b.addEventListener("click", () => { anaSub = b.dataset.s; render(); window.scrollTo({top:0}); }));
   document.querySelectorAll("#aioSeg button").forEach(b => b.addEventListener("click", () => { aioN = Number(b.dataset.n); render(); }));
   document.querySelectorAll("#runSeg button").forEach(b => b.addEventListener("click", () => { runDays = Number(b.dataset.d); render(); }));
@@ -3577,15 +3588,34 @@
       .sort((a,b) => (cc[b]||0) - (cc[a]||0) || (pc[b]||0) - (pc[a]||0));
     const maxV = Math.max(1, ...names.flatMap(n => [cc[n]||0, pc[n]||0]));
     $("bcCap").textContent = capTxt;
-    $("byCat").replaceChildren(...(names.length ? names.map(n => {
+    $("byCat").replaceChildren(...(names.length ? names.flatMap(n => {
       const v = Math.max(0, cc[n]||0), pv = Math.max(0, pc[n]||0), dd = pctTxt(v, pv);
-      return h("div", {class:"bc-row", title:`${n}: ${brl(v)} · antes: ${brl(pv)}`},
+      const open = bcOpen === n;
+      const toggle = () => { bcOpen = open ? null : n; renderAnaSP(); };
+      const row = h("div", {class:"bc-row bc-click" + (open ? " open" : ""), role:"button", tabindex:0, "aria-expanded": String(open),
+          title:`${n}: ${brl(v)} · antes: ${brl(pv)} · toque para ver os gastos`, onclick: toggle,
+          onkeydown: e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); toggle(); } }},
         h("span", {class:"bc-nm"}, h("span", {class:"bc-em"}, catIcon("out", n)), h("span", {class:"bc-txt", text:n})),
         h("div", {class:"bc-track"},
           h("i", {class:"bc-prev", style:`width:${pv/maxV*100}%`}),
           h("i", {class:"bc-cur", style:`width:${v/maxV*100}%;background:${catColor(n)}`})),
         h("span", {class:"bc-v num", text: brl(v)}),
         h("span", {class:"delta " + dd.cls, text: dd.t}));
+      if (!open) return row;
+      // gastos da categoria no período (sua parte), do maior para o menor
+      const its = curItems.filter(i => i.cat === n && i.cents).sort((a, b) => b.cents - a.cents || (b.tx.date > a.tx.date ? 1 : -1));
+      const det = h("div", {class:"bc-det"}, its.length ? its.map(i => {
+        const t = i.tx, meta = [dayLabel(t.date)];
+        if (i.of > 1) meta.push(`parcela ${i.n}/${i.of}`);
+        if (isPartner(t)) meta.push(`pago por ${nameL()} · sua parte`);
+        else if (isSplit(t)) meta.push("dividido · sua parte");
+        if (t.catOrig) meta.push(`“${t.catOrig}” de ${nameL()}`);
+        const canOpen = !t.ext && !t.virtual;
+        return h(canOpen ? "button" : "div", {class:"bc-it", ...(canOpen ? {type:"button", onclick: () => openForm(t)} : {})},
+          h("span", {class:"bc-it-txt"}, h("b", {text: t.desc || t.cat}), h("small", {text: meta.join(" · ")})),
+          h("span", {class:"bc-v num", text: brl(i.cents)}));
+      }) : [h("div", {class:"bc-it", text:"Nenhum gasto."})]);
+      return [row, det];
     }) : [h("div", {class:"empty", style:"border:0;background:transparent", text:"Nenhum gasto neste período."})]));
 
     // ----- essencial × supérfluo -----
