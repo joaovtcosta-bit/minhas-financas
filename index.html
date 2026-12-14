@@ -3583,12 +3583,11 @@
       h("div", {class:"nw-note"}, `Essencial: ${[...needSet].join(", ") || "nenhuma categoria"}. `,
         h("button", {type:"button", class:"link-orange", text:"Mudar", onclick: () => openCfg("cats:out")})));
 
-    // ----- quem pagou (valor cheio que saiu de cada bolso) -----
-    const fullItems = gather(curK, cutDay, true);
-    const meTot = fullItems.filter(i => !isPartner(i.tx)).reduce((s,i) => s + i.cents, 0);
-    const herTot = fullItems.filter(i => isPartner(i.tx)).reduce((s,i) => s + i.cents, 0);
+    // ----- quem pagou: só a sua parte dos gastos, separada por quem pagou a compra (soma = total de gastos) -----
+    const meTot = curItems.filter(i => !isPartner(i.tx)).reduce((s,i) => s + i.cents, 0);
+    const herTot = curItems.filter(i => isPartner(i.tx)).reduce((s,i) => s + i.cents, 0);
     const wmax = Math.max(1, meTot, herTot);
-    $("whoCap").textContent = `${capTxt.split(" · ")[0]} · valor cheio das compras`;
+    $("whoCap").textContent = `${capTxt.split(" · ")[0]} · sua parte, por quem pagou a compra`;
     $("whoList").replaceChildren(...[["Você", meTot], [name(), herTot]].map(([nm, v]) => h("div", {class:"who-row"},
       h("span", {class:"who-nm", text:nm}), h("div", {class:"bc-track"}, h("i", {class:"bc-cur", style:`width:${Math.max(0,v)/wmax*100}%;background:var(--accent)`})),
       h("span", {class:"bc-v num", text:brl(v)}))));
