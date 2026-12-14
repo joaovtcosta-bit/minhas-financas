@@ -331,6 +331,7 @@
   /* ---------- Configurações ---------- */
   .set-group{background:var(--raised);border-radius:18px;overflow:hidden}
   .pc-h{margin:22px 4px 6px;font-size:15px;font-weight:650}
+  .goal-mode{margin-bottom:4px}
   .set-row.goal-pick{grid-template-columns:auto minmax(0,1fr) auto;cursor:pointer}
   .goal-pick .gp-ico{display:grid;place-items:center;width:34px;height:34px}
   .goal-pick .gp-ico .ico{width:34px;height:34px}
@@ -1548,8 +1549,8 @@
       divInBalance: p.divInBalance !== false,   // conta a Divisão no saldo do Resumo (padrão: sim)
       // categoria da outra pessoa -> sua categoria (ex.: {"Cachorros": "Dogs"}); vale para o que vem da conta dela
       catMap: p.catMap && typeof p.catMap === "object" && !Array.isArray(p.catMap) ? p.catMap : {},
-      // metas mensais de gastos: {id, name, cents (limite por mês), cats: [nomes de categorias de gasto]}
-      goals: Array.isArray(p.goals) ? p.goals.filter(g => g && g.id && Array.isArray(g.cats) && g.cents > 0) : [],
+      // metas mensais de gastos: {id, name, cats, mode:"fixed"|"pct", cents (valor fixo), pct (% das receitas fixas)}
+      goals: Array.isArray(p.goals) ? p.goals.filter(g => g && g.id && Array.isArray(g.cats) && (g.mode === "pct" ? g.pct > 0 : g.cents > 0)) : [],
       myName: p.myName || "",
       accent: ["laranja","menta","azul"].includes(p.accent) ? p.accent : "laranja",
       recurring: Array.isArray(p.recurring) ? p.recurring : [],
@@ -3565,6 +3566,11 @@
   }
 
   // =================== Gastos ===================
+  // receitas fixas do mês (Config › Salário e receitas fixas)
+  const fixedIncome = mk => recurringTxs(mk).reduce((s, t) => s + t.cents, 0);
+  // limite da meta no mês: valor fixo, ou % das receitas fixas daquele mês
+  const goalLimit = (g, mk) => g.mode === "pct" ? Math.round(fixedIncome(mk) * g.pct / 100) : g.cents;
+  const goalRule = g => g.mode === "pct" ? `${String(g.pct).replace(".", ",")}% das receitas fixas` : `${brl(g.cents)}/mês`;
   // ----- metas: gasto (sua parte) das categorias de cada meta no mês, contra o limite -----
   function renderGoals(byCat, mk, isCur, isFuture, today, dim){
     const goals = profile.goals || [];
@@ -3575,8 +3581,15 @@
       $("goalsList").replaceChildren(h("div", {class:"goals-empty", text:"Defina um limite por mês para uma categoria ou um grupo de categorias (ex.: Lazer + Restaurantes) e acompanhe aqui."}));
       return;
     }
-    $("goalsList").replaceChildren(...goals.map(g => {
+    $("goalsList").replaceChildren(...goals.map(g0 => {
+      const g = {...g0, cents: goalLimit(g0, mk)};
       const spent = g.cats.reduce((s, c) => s + Math.max(0, byCat[c] || 0), 0);
+      const info = [g0.mode === "pct" ? goalRule(g0) : "", g.cats.length === 1 && g.cats[0] === g.name ? "" : g.cats.join(" + ")].filter(Boolean).join(" · ");
+      if (!g.cents) return h("div", {class:"goal"},
+        h("div", {class:"goal-top"}, h("span", {class:"goal-nm", text:g.name}), h("span", {class:"goal-pct num", text:brl(spent)})),
+        h("div", {class:"goal-bar"}),
+        h("div", {class:"goal-sub", text:`Sem receitas fixas em ${mon(mk)} para calcular ${goalRule(g0)}.`}),
+        info ? h("div", {class:"goal-cats", text:info}) : null);
       const pct = spent / g.cents, left = g.cents - spent;
       const pace = isCur ? today / dim : 1;                     // fração do mês já passada
       const proj = isCur && today > 0 ? Math.round(spent / today * dim) : spent;
@@ -3597,7 +3610,7 @@
           h("i", {style:`width:${Math.min(100, pct * 100).toFixed(1)}%`}),
           isCur ? h("b", {style:`left:${(pace * 100).toFixed(1)}%`}) : null),
         h("div", {class:"goal-sub"}, `${Math.round(pct * 100)}% · `, ...sub),
-        g.cats.length === 1 && g.cats[0] === g.name ? null : h("div", {class:"goal-cats", text: g.cats.join(" + ")}));
+        info ? h("div", {class:"goal-cats", text: info}) : null);
     }));
   }
   $("goalsEdit").addEventListener("click", () => openCfg((profile.goals || []).length ? "goals" : "goal:new"));
@@ -3973,16 +3986,43 @@
       pageHead("Metas de gastos", "menu"),
       h("div", {class:"hint", style:"margin:0 4px 12px", text:"Cada meta é um limite por mês para uma ou mais categorias de gasto. Conta só a sua parte (compras divididas entram pela metade, por exemplo). Acompanhe em Análise › Gastos."}),
       h("div", {class:"set-group"},
-        goals.map(g => setRow("trend", g.name, `${brl(g.cents)}/mês · ${plural(g.cats.length, "categoria", "categorias")}`, () => go(`goal:${g.id}`))),
+        goals.map(g => setRow("trend", g.name, g.mode === "pct"
+            ? `${String(g.pct).replace(".", ",")}% · ${brl(goalLimit(g, monthKey(new Date())))}/mês`
+            : `${brl(g.cents)}/mês · ${plural(g.cats.length, "categoria", "categorias")}`, () => go(`goal:${g.id}`))),
         addRow("Nova meta", () => go("goal:new")))
     ];
   }
   function pageGoalEdit(id){
     const isNew = id === "new";
-    const g = isNew ? {name:"", cents:0, cats:[]} : (profile.goals || []).find(x => x.id === id);
+    const g = isNew ? {name:"", cents:0, cats:[], mode:"fixed"} : (profile.goals || []).find(x => x.id === id);
     if (!g) return pageGoals();
     const nameIn = h("input", {maxlength:30, placeholder:"Ex.: Lazer e restaurantes", value:g.name});
     const amtIn = h("input", {class:"num", inputmode:"decimal", placeholder:"R$ 0,00", value: g.cents ? centsInput(g.cents) : ""});
+    // limite: valor fixo ou % das receitas fixas
+    let mode = g.mode === "pct" ? "pct" : "fixed";
+    const curK = monthKey(new Date()), inc = fixedIncome(curK);
+    const pctIn = h("input", {class:"num", inputmode:"decimal", placeholder:"Ex.: 15", value: g.pct ? String(g.pct).replace(".", ",") : ""});
+    const pctHint = h("div", {class:"hint"});
+    const readPct = () => Number(String(pctIn.value).replace(",", ".").replace(/[^\d.]/g, ""));
+    const paintPct = () => {
+      const v = readPct();
+      pctHint.textContent = !inc ? "Você ainda não tem receitas fixas cadastradas (Config › Salário e receitas fixas)."
+        : v > 0 ? `= ${brl(Math.round(inc * v / 100))} por mês hoje (${String(v).replace(".", ",")}% de ${brl(inc)} em receitas fixas). Se o salário mudar, a meta acompanha.`
+        : `Suas receitas fixas hoje: ${brl(inc)} por mês.`;
+    };
+    pctIn.addEventListener("input", paintPct);
+    const fixedBox = h("div", {}, field("Limite por mês", amtIn));
+    const pctBox = h("div", {}, field("Porcentagem das receitas fixas (%)", pctIn), pctHint);
+    const modeSeg = h("div", {class:"seg goal-mode"},
+      h("button", {type:"button", "data-m":"fixed", text:"Valor fixo"}),
+      h("button", {type:"button", "data-m":"pct", text:"% das receitas fixas"}));
+    const paintMode = () => {
+      fixedBox.hidden = mode !== "fixed"; pctBox.hidden = mode !== "pct";
+      modeSeg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.m === mode));
+      paintPct();
+    };
+    modeSeg.querySelectorAll("button").forEach(b => b.addEventListener("click", () => { mode = b.dataset.m; paintMode(); }));
+    paintMode();
     const picked = new Set(g.cats);
     const boxes = catsFor("out").map(c => {
       const cb = h("input", {type:"checkbox", class:"switch", checked: picked.has(c.name)});
@@ -3991,11 +4031,13 @@
     });
     const err = errBox();
     const save = async () => {
-      const nm = nameIn.value.trim(), cents = parseCents(amtIn.value);
+      const nm = nameIn.value.trim(), cents = parseCents(amtIn.value), pct = Math.round(readPct() * 10) / 10;
       const cats = catsFor("out").map(c => c.name).filter(n => picked.has(n));
       if (!cats.length) return err.textContent = "Escolha pelo menos uma categoria.";
-      if (!(cents > 0)) return err.textContent = "Informe o limite por mês.";
-      const goal = {id: isNew ? "g" + uid() : id, name: nm || cats.join(" + "), cents, cats};
+      if (mode === "fixed" && !(cents > 0)) return err.textContent = "Informe o limite por mês.";
+      if (mode === "pct" && !(pct > 0 && pct <= 100)) return err.textContent = "Informe uma porcentagem entre 0 e 100.";
+      const goal = mode === "pct" ? {id: isNew ? "g" + uid() : id, name: nm || cats.join(" + "), mode, pct, cats}
+                                  : {id: isNew ? "g" + uid() : id, name: nm || cats.join(" + "), mode, cents, cats};
       const goals = isNew ? [...(profile.goals || []), goal] : profile.goals.map(x => x.id === id ? goal : x);
       if (await saveProfile({...profile, goals})){ toast(isNew ? "Meta criada" : "Meta atualizada"); go("goals"); }
     };
@@ -4005,7 +4047,8 @@
     return [
       pageHead(isNew ? "Nova meta" : g.name, "goals", "Metas"),
       field("Nome da meta", nameIn),
-      field("Limite por mês", amtIn),
+      h("label", {text:"Tipo de limite"}), modeSeg,
+      fixedBox, pctBox,
       h("label", {text:"Categorias desta meta"}),
       h("div", {class:"set-group"}, boxes),
       h("div", {class:"hint", text:"O gasto da meta é a soma da sua parte nessas categorias no mês. Categorias da outra pessoa ligadas às suas entram junto."}),
