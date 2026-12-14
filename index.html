@@ -331,6 +331,9 @@
   /* ---------- Configurações ---------- */
   .set-group{background:var(--raised);border-radius:18px;overflow:hidden}
   .pc-h{margin:22px 4px 6px;font-size:15px;font-weight:650}
+  .set-row.goal-pick{grid-template-columns:auto minmax(0,1fr) auto;cursor:pointer}
+  .goal-pick .gp-ico{display:grid;place-items:center;width:34px;height:34px}
+  .goal-pick .gp-ico .ico{width:34px;height:34px}
   .set-row.pc-row{grid-template-columns:auto minmax(0,1fr) minmax(140px,48%);cursor:default}
   .pc-row .set-title{display:flex;flex-direction:column;min-width:0}
   .pc-row .set-title small{white-space:nowrap}
@@ -630,6 +633,22 @@
   .bc-cur{min-width:2px}
   .bc-v{font-weight:700;text-align:right;white-space:nowrap}
   .bc-row .delta{text-align:right}
+  .goals-card{margin-bottom:12px}
+  .goals-card .btn.small{flex:none;min-height:36px;padding:6px 14px;font-size:14px}
+  .goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px 22px}
+  .goal{display:grid;gap:6px;min-width:0}
+  .goal-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .goal-nm{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .goal-pct{font-weight:700;font-size:14px;white-space:nowrap}
+  .goal-bar{position:relative;height:10px;border-radius:6px;background:rgba(255,255,255,.08);overflow:visible}
+  .goal-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--green)}
+  .goal.warn .goal-bar i{background:#f6a03b} .goal.over .goal-bar i{background:var(--red)}
+  .goal.warn .goal-pct{color:#f6a03b} .goal.over .goal-pct{color:var(--red)}
+  .goal-bar b{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:rgba(255,255,255,.7)}
+  .goal-sub{font-size:13px;color:var(--muted)}
+  .goal-sub strong{color:var(--text);font-weight:600}
+  .goal-cats{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .goals-empty{font-size:14px;color:var(--muted)}
   .bc-click{cursor:pointer;border-radius:10px;margin:-4px -6px;padding:4px 6px;-webkit-tap-highlight-color:transparent}
   .bc-click:hover,.bc-click.open{background:rgba(255,255,255,.05)}
   .bc-click:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -1170,6 +1189,13 @@
         <div class="card kpi"><div class="eyebrow" id="aProjLbl">Projeção do mês</div><div class="kval num" id="aProj">—</div><div class="ksub" id="aProjSub"></div></div>
         <div class="card kpi"><div class="eyebrow">Maior categoria</div><div class="kval" id="aTop">—</div><div class="ksub" id="aTopSub"></div></div>
       </div>
+      <div class="card goals-card">
+        <div class="chart-head">
+          <div><div class="t">Metas do mês</div><div class="caption" id="goalsCap">Sua parte dos gastos, por grupo de categorias</div></div>
+          <button type="button" class="btn ghost small" id="goalsEdit">Editar metas</button>
+        </div>
+        <div id="goalsList" class="goals"></div>
+      </div>
       <div class="grid-cols sp">
         <div class="col-stack">
         <div class="card">
@@ -1522,6 +1548,8 @@
       divInBalance: p.divInBalance !== false,   // conta a Divisão no saldo do Resumo (padrão: sim)
       // categoria da outra pessoa -> sua categoria (ex.: {"Cachorros": "Dogs"}); vale para o que vem da conta dela
       catMap: p.catMap && typeof p.catMap === "object" && !Array.isArray(p.catMap) ? p.catMap : {},
+      // metas mensais de gastos: {id, name, cents (limite por mês), cats: [nomes de categorias de gasto]}
+      goals: Array.isArray(p.goals) ? p.goals.filter(g => g && g.id && Array.isArray(g.cats) && g.cents > 0) : [],
       myName: p.myName || "",
       accent: ["laranja","menta","azul"].includes(p.accent) ? p.accent : "laranja",
       recurring: Array.isArray(p.recurring) ? p.recurring : [],
@@ -3537,6 +3565,43 @@
   }
 
   // =================== Gastos ===================
+  // ----- metas: gasto (sua parte) das categorias de cada meta no mês, contra o limite -----
+  function renderGoals(byCat, mk, isCur, isFuture, today, dim){
+    const goals = profile.goals || [];
+    $("goalsEdit").textContent = goals.length ? "Editar metas" : "Criar meta";
+    $("goalsCap").textContent = isCur ? `Sua parte dos gastos · a marca mostra onde você deveria estar hoje (dia ${today} de ${dim})`
+                                      : `Sua parte dos gastos em ${mon(mk)}`;
+    if (!goals.length){
+      $("goalsList").replaceChildren(h("div", {class:"goals-empty", text:"Defina um limite por mês para uma categoria ou um grupo de categorias (ex.: Lazer + Restaurantes) e acompanhe aqui."}));
+      return;
+    }
+    $("goalsList").replaceChildren(...goals.map(g => {
+      const spent = g.cats.reduce((s, c) => s + Math.max(0, byCat[c] || 0), 0);
+      const pct = spent / g.cents, left = g.cents - spent;
+      const pace = isCur ? today / dim : 1;                     // fração do mês já passada
+      const proj = isCur && today > 0 ? Math.round(spent / today * dim) : spent;
+      const state = spent > g.cents ? "over" : (isCur && spent > g.cents * pace * 1.05) || (!isCur && pct > .9) ? "warn" : "ok";
+      let sub;
+      if (spent > g.cents) sub = [`Passou `, h("strong", {text: brl(spent - g.cents)}), ` do limite`];
+      else if (left === 0) sub = [h("strong", {text: "Limite atingido"})];
+      else if (isCur){
+        const daysLeft = dim - today + 1;
+        sub = [`Restam `, h("strong", {text: brl(left)}), ` · ${brl(Math.floor(left / daysLeft))}/dia`];
+        if (proj > g.cents) sub.push(` · no ritmo atual passa ${brl(proj - g.cents)}`);
+      } else if (isFuture) sub = [`Limite de `, h("strong", {text: brl(g.cents)})];
+      else sub = [`Sobrou `, h("strong", {text: brl(left)})];
+      return h("div", {class:"goal " + state, title:`${g.name}: ${brl(spent)} de ${brl(g.cents)}`},
+        h("div", {class:"goal-top"}, h("span", {class:"goal-nm", text:g.name}),
+          h("span", {class:"goal-pct num", text:`${brl(spent)} de ${brl(g.cents)}`})),
+        h("div", {class:"goal-bar", role:"img", "aria-label":`${Math.round(pct * 100)}% da meta`},
+          h("i", {style:`width:${Math.min(100, pct * 100).toFixed(1)}%`}),
+          isCur ? h("b", {style:`left:${(pace * 100).toFixed(1)}%`}) : null),
+        h("div", {class:"goal-sub"}, `${Math.round(pct * 100)}% · `, ...sub),
+        g.cats.length === 1 && g.cats[0] === g.name ? null : h("div", {class:"goal-cats", text: g.cats.join(" + ")}));
+    }));
+  }
+  $("goalsEdit").addEventListener("click", () => openCfg((profile.goals || []).length ? "goals" : "goal:new"));
+
   function renderAnaSP(){
     const mk = monthKey(view), pk = shiftKey(mk, -1), nowK = monthKey(new Date());
     const [y,m] = mk.split("-").map(Number), dim = daysIn(y,m);
@@ -3568,6 +3633,7 @@
       $("aProjSub").textContent = bestD ? `dia ${bestD} de ${mon(mk)}` : "sem gastos";
     }
     const byCatM = {}; for (const i of cur) byCatM[i.cat] = (byCatM[i.cat]||0) + i.cents;
+    renderGoals(byCatM, mk, isCur, isFuture, today, dim, upto, total);
     const topC = Object.entries(byCatM).filter(([,v]) => v > 0).sort((a,b) => b[1] - a[1])[0];
     $("aTop").replaceChildren(...(topC ? [catIcon("out", topC[0]), h("span", {text:topC[0]})] : ["—"]));
     $("aTopSub").textContent = topC ? `${brl(topC[1])} · ${total > 0 ? Math.round(topC[1]/total*100) : 0}% do total` : "sem gastos";
@@ -3867,6 +3933,8 @@
     else if (kind === "fixm") content = pageFixMonth(a, b);
     else if (kind === "acct") content = pageAcct();
     else if (kind === "backup") content = pageBackup();
+    else if (kind === "goals") content = pageGoals();
+    else if (kind === "goal") content = pageGoalEdit(a);
     else content = pageMenu();
     s.replaceChildren(...content.flat(Infinity).filter(x => x != null && x !== false && x !== ""));
   }
@@ -3887,6 +3955,7 @@
         setRow("up", "Categorias de receita", String(catsFor("in").length), () => go("cats:in")),
         setRow("briefcase", "Salário e receitas fixas", recVal, () => go("rec")),
         setRow("swap", "Contas e recorrentes", fixMenuVal(), () => go("fix")),
+        setRow("trend", "Metas de gastos", (profile.goals || []).length ? plural(profile.goals.length, "meta", "metas") : "Nenhuma", () => go("goals")),
         setRow("palette", "Aparência", ({laranja:"Âmbar", menta:"Menta", azul:"Azul"})[profile.accent || "laranja"], () => go("look"))),
       h("div", {class:"set-group", style:"margin-top:12px"},
         store && store.mode === "supabase" && setRow("users", "Compartilhamento", me ? me.email : "", () => go("acct")),
@@ -3894,6 +3963,56 @@
       store && store.mode === "supabase" && h("div", {class:"logout-row"},
         confirmBtn("Sair da conta", "Toque de novo para sair", async () => { await supa.auth.signOut(); location.reload(); }, "btn logout-btn")),
       h("div", {class:"actions"}, h("button", {type:"button", class:"btn ghost", text:"Fechar", onclick: closeCfg}))
+    ];
+  }
+
+  // ----- Metas de gastos -----
+  function pageGoals(){
+    const goals = profile.goals || [];
+    return [
+      pageHead("Metas de gastos", "menu"),
+      h("div", {class:"hint", style:"margin:0 4px 12px", text:"Cada meta é um limite por mês para uma ou mais categorias de gasto. Conta só a sua parte (compras divididas entram pela metade, por exemplo). Acompanhe em Análise › Gastos."}),
+      h("div", {class:"set-group"},
+        goals.map(g => setRow("trend", g.name, `${brl(g.cents)}/mês · ${plural(g.cats.length, "categoria", "categorias")}`, () => go(`goal:${g.id}`))),
+        addRow("Nova meta", () => go("goal:new")))
+    ];
+  }
+  function pageGoalEdit(id){
+    const isNew = id === "new";
+    const g = isNew ? {name:"", cents:0, cats:[]} : (profile.goals || []).find(x => x.id === id);
+    if (!g) return pageGoals();
+    const nameIn = h("input", {maxlength:30, placeholder:"Ex.: Lazer e restaurantes", value:g.name});
+    const amtIn = h("input", {class:"num", inputmode:"decimal", placeholder:"R$ 0,00", value: g.cents ? centsInput(g.cents) : ""});
+    const picked = new Set(g.cats);
+    const boxes = catsFor("out").map(c => {
+      const cb = h("input", {type:"checkbox", class:"switch", checked: picked.has(c.name)});
+      cb.addEventListener("change", () => { cb.checked ? picked.add(c.name) : picked.delete(c.name); });
+      return h("label", {class:"set-row goal-pick"}, h("span", {class:"gp-ico"}, catIcon("out", c.name)), h("span", {class:"set-title", text:c.name}), cb);
+    });
+    const err = errBox();
+    const save = async () => {
+      const nm = nameIn.value.trim(), cents = parseCents(amtIn.value);
+      const cats = catsFor("out").map(c => c.name).filter(n => picked.has(n));
+      if (!cats.length) return err.textContent = "Escolha pelo menos uma categoria.";
+      if (!(cents > 0)) return err.textContent = "Informe o limite por mês.";
+      const goal = {id: isNew ? "g" + uid() : id, name: nm || cats.join(" + "), cents, cats};
+      const goals = isNew ? [...(profile.goals || []), goal] : profile.goals.map(x => x.id === id ? goal : x);
+      if (await saveProfile({...profile, goals})){ toast(isNew ? "Meta criada" : "Meta atualizada"); go("goals"); }
+    };
+    const del = async () => {
+      if (await saveProfile({...profile, goals: profile.goals.filter(x => x.id !== id)})){ toast("Meta excluída"); go("goals"); }
+    };
+    return [
+      pageHead(isNew ? "Nova meta" : g.name, "goals", "Metas"),
+      field("Nome da meta", nameIn),
+      field("Limite por mês", amtIn),
+      h("label", {text:"Categorias desta meta"}),
+      h("div", {class:"set-group"}, boxes),
+      h("div", {class:"hint", text:"O gasto da meta é a soma da sua parte nessas categorias no mês. Categorias da outra pessoa ligadas às suas entram junto."}),
+      err,
+      h("div", {class:"actions"},
+        !isNew && confirmBtn("Excluir", "Confirmar?", del),
+        h("button", {type:"button", class:"btn primary", text:"Salvar", onclick: save}))
     ];
   }
 
@@ -4016,7 +4135,8 @@
       const fixed = renamed && type === "out" ? profile.fixed.map(f => f.cat === c.name ? {...f, cat:nm} : f) : profile.fixed;
       // ligação de categorias da outra pessoa acompanha a renomeação
       const catMap = renamed && type === "out" ? Object.fromEntries(Object.entries(profile.catMap || {}).map(([k, v]) => [k, v === c.name ? nm : v])) : profile.catMap;
-      if (!await saveProfile({...profile, cats:{...profile.cats, [type]: next}, recurring, fixed, catMap})) return;
+      const goals = renamed && type === "out" ? (profile.goals || []).map(g => ({...g, cats: g.cats.map(x => x === c.name ? nm : x)})) : profile.goals;
+      if (!await saveProfile({...profile, cats:{...profile.cats, [type]: next}, recurring, fixed, catMap, goals})) return;
       if (renamed){
         const affected = txs.filter(t => !t.ext && t.type === type && t.cat === c.name && !isSettle(t));
         if (affected.length){ toast(`Atualizando ${plural(affected.length, "lançamento", "lançamentos")}…`); await updateTxs(affected, {cat:nm}); }
@@ -4028,7 +4148,9 @@
       const recurring = type === "in" ? profile.recurring.map(r => r.cat === c.name ? {...r, cat:"Outros"} : r) : profile.recurring;
       const fixed = type === "out" ? profile.fixed.map(f => f.cat === c.name ? {...f, cat:"Outros"} : f) : profile.fixed;
       const catMap = type === "out" ? Object.fromEntries(Object.entries(profile.catMap || {}).filter(([, v]) => v !== c.name)) : profile.catMap;
-      if (!await saveProfile({...profile, cats:{...profile.cats, [type]: next}, recurring, fixed, catMap})) return;
+      // tira a categoria das metas; meta que ficar sem categoria é removida
+      const goals = type === "out" ? (profile.goals || []).map(g => ({...g, cats: g.cats.filter(x => x !== c.name)})).filter(g => g.cats.length) : profile.goals;
+      if (!await saveProfile({...profile, cats:{...profile.cats, [type]: next}, recurring, fixed, catMap, goals})) return;
       const affected = txs.filter(t => !t.ext && t.type === type && t.cat === c.name && !isSettle(t));
       if (affected.length){ toast(`Movendo ${plural(affected.length, "lançamento", "lançamentos")} para Outros…`); await updateTxs(affected, {cat:"Outros"}); }
       toast("Categoria excluída"); go(back);
