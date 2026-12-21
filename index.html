@@ -22,7 +22,7 @@
     addEventListener("orientationchange", function(){ setTimeout(fit, 50); });
   })();
 </script>
-<meta name="theme-color" content="#0a0b0b">
+<meta name="theme-color" content="#0a0b0d">
 <title>Minhas Finanças</title>
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=2">
@@ -34,7 +34,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;550;600;650;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#0f0f11; --card:#1c1c1e; --card-hi:#222225; --raised:#2c2c2e;
@@ -369,14 +369,14 @@
   .ksub .up{color:var(--orange);font-weight:650} .ksub .down{color:var(--green);font-weight:650}
   .legend-row{display:flex;gap:14px;font-size:12px;color:#c7c7cc;margin:4px 0 2px}
   .legend-row>span{display:flex;align-items:center;gap:6px}
-  .ln{display:inline-block;width:18px;height:0;border-top:2.5px solid #d95926;border-radius:2px}
+  .ln{display:inline-block;width:18px;height:0;border-top:2.5px solid #ea7a5f;border-radius:2px}
   .ln.prev{border-top:2.5px dashed #3987e5}
   .cum-wrap{position:relative}
   #cumChart{width:100%;height:auto;display:block;touch-action:pan-y}
   .tip{position:absolute;top:0;pointer-events:none;background:#2c2c2e;border:1px solid rgba(255,255,255,.12);border-radius:12px;
     padding:7px 10px;font-size:12px;line-height:1.5;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.5);transform:translateX(-50%)}
   .tip b{font-size:12px}
-  .tip i{display:inline-block;width:10px;height:0;border-top:2.5px solid #d95926;margin-right:6px;vertical-align:middle}
+  .tip i{display:inline-block;width:10px;height:0;border-top:2.5px solid #ea7a5f;margin-right:6px;vertical-align:middle}
   .tip i.prev{border-top-style:dashed;border-color:#3987e5}
   .acat{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 0}
   .acat+.acat{border-top:1px solid var(--line)}
@@ -636,9 +636,9 @@
   .bc-row .delta{text-align:right}
   .goals-card{margin-bottom:12px}
   .goals-card .btn.small{flex:none;min-height:36px;padding:6px 14px;font-size:14px}
-  .goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px 22px}
+  .goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px 28px}
   .goal{display:grid;gap:6px;min-width:0}
-  .goal-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .goal-top{display:flex;justify-content:space-between;align-items:baseline;gap:2px 10px;flex-wrap:wrap;min-width:0}
   .goal-nm{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .goal-pct{font-weight:700;font-size:14px;white-space:nowrap}
   .goal-bar{position:relative;height:10px;border-radius:6px;background:rgba(255,255,255,.08);overflow:visible}
@@ -1007,6 +1007,231 @@
   .code-big{font-size:30px;font-weight:700;letter-spacing:.18em;text-align:center;padding:16px;border-radius:18px;background:var(--raised);user-select:all}
   .backup-area{width:100%;min-height:140px;padding:12px 14px;border-radius:16px;background:var(--raised);border:1px solid transparent;color:var(--text);
     font:12px/1.4 ui-monospace,Menlo,monospace;resize:vertical}
+
+  /* ======================= Liquid Glass (v14) =======================
+     VOICE: calmo, preciso, financeiro — números respiram, rótulos recuam
+     MATERIAL: 3 níveis de vidro sobre obsidian com luz ambiente difusa
+     ACENTO: âmbar só em detalhes luminosos (pílulas ativas, ícones, "Hoje")
+     TIPO: Inter, tabular-nums em todo número, -0.03em nos valores grandes
+     MOVIMENTO: cubic-bezier(.22,1,.36,1), scale(.98) ao tocar            */
+  @property --spec{syntax:"<number>";inherits:true;initial-value:.14}
+  :root{
+    --bg-0:#0a0b0d;
+    --g1:rgba(255,255,255,.045); --g2:rgba(255,255,255,.075); --g3:rgba(255,255,255,.11);
+    --g-tint:rgba(14,16,20,.42);
+    --blur:blur(24px) saturate(180%);
+    --spec-bot:.03;
+    --edge:linear-gradient(180deg,rgba(255,255,255,var(--spec)),rgba(255,255,255,var(--spec-bot)) 60%);
+    --sh-1:inset 0 1px 0 rgba(255,255,255,.06),0 1px 1px rgba(0,0,0,.2),0 18px 44px -12px rgba(0,0,0,.55);
+    --ease:cubic-bezier(.22,1,.36,1);
+    --green:#34c48d; --in:#34c48d; --red:#ea7a5f; --warn:#f2b45a;
+    --text:#f4f5f7; --muted:#8f949c; --muted2:#626770;
+    --accent-glow:color-mix(in srgb, var(--accent) 28%, transparent);
+    --accent-line:color-mix(in srgb, var(--accent) 45%, transparent);
+    --font:"Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    --raised:rgba(255,255,255,.06);
+  }
+  html{background:var(--bg-0)}
+  html,body{font-family:var(--font);letter-spacing:-.006em;font-feature-settings:"cv11","ss03";font-variant-numeric:tabular-nums}
+  svg text{font-family:var(--font);font-variant-numeric:tabular-nums}
+
+  /* luz ambiente: brilhos difusos e discretos atrás do vidro */
+  body::before{background:
+      radial-gradient(40% 34% at 10% 4%, rgba(246,160,59,.13), transparent 70%),
+      radial-gradient(36% 42% at 92% 22%, rgba(96,128,182,.12), transparent 72%),
+      radial-gradient(50% 40% at 55% 104%, rgba(140,150,170,.10), transparent 70%),
+      radial-gradient(26% 30% at 46% 42%, rgba(255,255,255,.025), transparent 70%),
+      var(--bg-0); filter:blur(40px)}
+  body::after{opacity:.03}
+
+  /* borda especular: gradiente só na linha de 1px (máscara), sem tingir o vidro */
+  .card,.chart-card,.tabbar,.head-actions,.sheet,.tx,.empty,.tabbar button.on,.safe{position:relative}
+  .tabbar{position:fixed}
+  .card::before,.chart-card::before,.tabbar::after,.head-actions::before,.sheet::before,.tx::before,.empty::before,
+  .tabbar button.on::before,.safe::before{
+    content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:0;
+    background:var(--edge);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+  .tabbar button.on::before{background:linear-gradient(180deg,color-mix(in srgb, var(--accent) 60%, transparent),rgba(255,255,255,.04) 75%)}
+  .safe::before{background:linear-gradient(90deg,color-mix(in srgb, var(--accent) 45%, transparent),rgba(255,255,255,.05) 70%)}
+  .tx::before,.empty::before{background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.02) 70%)}
+  .tx:hover::before{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.03) 70%)}
+
+  /* nível 1: cards e containers */
+  .card,.chart-card,.tabbar{
+    border:0;
+    background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.018)),var(--g-tint);
+    -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+    box-shadow:var(--sh-1);
+    transition:--spec .35s var(--ease),box-shadow .35s var(--ease),transform .2s var(--ease)}
+  .card,.chart-card{border-radius:24px}
+  .chart-card{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.018)),var(--g-tint)}
+  @media (hover:hover){ .card:hover,.chart-card:hover{--spec:.22} }
+  /* iPhone: a pilha de cartões continua sem desfoque (o 3D some com backdrop-filter) */
+  .card.stack-card{-webkit-backdrop-filter:none;backdrop-filter:none;
+    background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.025)),rgba(16,18,22,.78)}
+  .kpi.tint{background:linear-gradient(180deg,color-mix(in srgb, var(--accent) 12%, transparent),color-mix(in srgb, var(--accent) 3%, transparent)),var(--g-tint)}
+  .kpi.tint::before{background:linear-gradient(180deg,color-mix(in srgb, var(--accent) 45%, transparent),rgba(255,255,255,.03) 60%)}
+
+  .card>*,.chart-card>*,.tx>*,.safe>*{position:relative;z-index:1}
+  .tabbar>*:not(.brand){position:relative;z-index:1} .tabbar>.brand{z-index:1}
+
+  /* nível 2: linhas, listas, campos */
+  .tx,.empty{border:0;border-radius:18px;background:var(--g1);box-shadow:none;
+    transition:background .25s var(--ease),transform .15s var(--ease)}
+  .tx:hover{background:var(--g2)}
+  .inv-items .tx::before{content:none}
+  .set-group{background:var(--g1);border:1px solid rgba(255,255,255,.06);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+  input,select,.voice-text,.backup-area,.code-big{background:var(--g2);border:1px solid rgba(255,255,255,.06)}
+  input:focus,select:focus{border-color:var(--accent-line);box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent)}
+  .switch-row{background:var(--g1);border:1px solid rgba(255,255,255,.06)}
+
+  /* tipografia */
+  h1{font-weight:600;letter-spacing:-.03em}
+  .overline,.greet-sub{font-weight:450}
+  .greet-sub{color:var(--muted)}
+  .big,.kval,.fixm-val,.safe-val,.cc-val{letter-spacing:-.03em;font-weight:650}
+  .eyebrow,.caption,.day,.sub-lbl,.ksub,.goal-sub,.cash-line{font-weight:450}
+  .t,.sc-head .t,.sec-head h2{font-weight:600;letter-spacing:-.015em}
+  .tx .meta,.day{color:var(--muted2)}
+  .amt,.cat-v,.bc-v,.goal-pct,.v{letter-spacing:-.01em}
+
+  /* botões: toque suave */
+  button{transition:transform .18s var(--ease),background-color .25s var(--ease),color .25s var(--ease),box-shadow .25s var(--ease)}
+  button:active:not(:disabled){transform:scale(.98)}
+  .btn.primary{background:linear-gradient(180deg,var(--accent-2),var(--accent));color:var(--accent-ink);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 24px -8px var(--accent-glow)}
+  .btn.ghost,.ghost-btn,.nav-btn,.icon-btn{background:var(--g2);border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+  .btn.ghost:hover,.ghost-btn:hover,.nav-btn:hover,.icon-btn:hover{background:var(--g3)}
+
+  /* ---------- cabeçalho: grupo coeso de botões em vidro ---------- */
+  .head-actions{gap:2px;padding:4px;border-radius:999px;border:0;
+    background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02)),rgba(14,16,20,.5);
+    -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--sh-1)}
+  .head-actions .pill-btn,.head-actions .round-btn{background:transparent;border:0;box-shadow:none;color:var(--text)}
+  .head-actions .pill-btn{letter-spacing:.04em;font-weight:600;border-radius:999px}
+  .head-actions .pill-btn:hover,.head-actions .round-btn:hover{background:var(--g2)}
+  .head-actions .mic-btn svg{color:var(--text)}
+  .head-actions #addBtn{color:var(--accent);background:color-mix(in srgb, var(--accent) 14%, transparent);
+    box-shadow:inset 0 0 0 1px var(--accent-line),inset 0 1px 0 rgba(255,255,255,.12),0 0 18px -4px var(--accent-glow)}
+  .head-actions #addBtn:hover{background:color-mix(in srgb, var(--accent) 22%, transparent)}
+  .greet-sub{line-height:1.45}
+
+  /* ---------- navegação (barra inferior e menu lateral) ---------- */
+  .tabbar{border-radius:999px}
+  .tabbar button{color:#9aa0a8;font-weight:500;border:1px solid transparent}
+  .tabbar button:hover{color:var(--text)}
+  .tabbar button.on{color:var(--text);border-color:transparent;
+    background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.045));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 0 22px -6px var(--accent-glow)}
+  .tabbar button.on svg{color:var(--accent);filter:drop-shadow(0 0 6px var(--accent-glow))}
+  .side-safe,.tabbar .side-safe{display:none !important}
+  .kbd-hint{color:var(--muted2);font-size:11px;letter-spacing:.01em}
+  .kbd-hint kbd{background:var(--g2);color:var(--muted);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:0 5px;font-size:10.5px}
+  .brand-mark{background:color-mix(in srgb, var(--accent) 16%, transparent) !important;color:var(--accent) !important;
+    box-shadow:inset 0 0 0 1px var(--accent-line),0 0 16px -4px var(--accent-glow) !important}
+  @media (min-width:960px){
+    .tabbar{border-radius:26px}
+    .tabbar #cfgBtn{margin-top:auto}
+    .tabbar button{border-radius:14px}
+    .tabbar button:not(.on):hover{background:var(--g1)}
+  }
+
+  /* ---------- card de saldo ---------- */
+  .hero .big{font-size:clamp(26px,7.6vw,32px);white-space:nowrap}
+  .hero-main>div:first-child{min-width:0}
+  .bal-row{flex-wrap:wrap;row-gap:0}
+  .ring .center{pointer-events:none}
+  @media (min-width:960px){ .hero .big{font-size:clamp(30px,2.75vw,42px)} }
+  .ring svg{filter:drop-shadow(0 0 10px var(--accent-glow))}
+  #ringArc{stroke-width:8}
+  .ring circle:first-child{stroke:rgba(255,255,255,.06);stroke-width:8}
+  .ring .center b{font-weight:650;letter-spacing:-.03em}
+  .ring .center small{color:var(--muted)}
+  .legend{gap:6px;margin-top:12px}
+  .legend>span{display:flex;align-items:center;gap:8px;color:var(--muted)}
+  .legend>span .num{color:var(--text);font-weight:600}
+  .legend i{width:6px;height:6px;box-shadow:0 0 8px currentColor}
+  .safe{background:linear-gradient(90deg,color-mix(in srgb, var(--accent) 9%, transparent),rgba(255,255,255,.025));border:0;border-radius:16px}
+  .safe-lbl{color:var(--muted);font-weight:500}
+  .safe-val{color:var(--accent);text-shadow:0 0 18px var(--accent-glow)}
+  .recv-tag{color:var(--green);background:color-mix(in srgb, var(--green) 12%, transparent);border-color:color-mix(in srgb, var(--green) 30%, transparent)}
+
+  /* ---------- selos e status em pills translúcidas ---------- */
+  .tag{background:rgba(255,255,255,.06);color:#b6bbc2;border-radius:999px;font-weight:550}
+  .tag.split{background:color-mix(in srgb, var(--accent) 12%, transparent);color:color-mix(in srgb, var(--accent) 80%, white)}
+  .tag.fixed{background:color-mix(in srgb, var(--green) 12%, transparent);color:var(--green)}
+  .status{border-width:1px;border-color:color-mix(in srgb, var(--warn) 40%, transparent);background:color-mix(in srgb, var(--warn) 10%, transparent);color:var(--warn)}
+  .status.ok{border-color:color-mix(in srgb, var(--green) 40%, transparent);background:color-mix(in srgb, var(--green) 10%, transparent);color:var(--green)}
+  .status.closed{border-color:color-mix(in srgb, var(--red) 40%, transparent);background:color-mix(in srgb, var(--red) 10%, transparent);color:var(--red)}
+  .amt.in{color:var(--green)}
+  .trend.down{color:var(--green);background:color-mix(in srgb, var(--green) 12%, transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--green) 25%, transparent)}
+  .trend.up{color:var(--red);background:color-mix(in srgb, var(--red) 12%, transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--red) 25%, transparent)}
+  .insight{background:linear-gradient(90deg,color-mix(in srgb, var(--accent) 8%, transparent),rgba(255,255,255,.02));border-color:color-mix(in srgb, var(--accent) 22%, transparent)}
+
+  /* ---------- controle segmentado com indicador deslizante ---------- */
+  .seg{position:relative;isolation:isolate;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.06);
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.3)}
+  .seg>button{position:relative;z-index:1;background:transparent !important;box-shadow:none !important;color:var(--muted)}
+  .seg>button.on{color:var(--text) !important}
+  .seg>button.on.in-t{color:var(--green) !important}
+  .seg>button.on.bill-t{color:var(--accent) !important}
+  .seg-ind{position:absolute;z-index:0;top:3px;bottom:3px;left:0;width:0;border-radius:999px;pointer-events:none;
+    background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.08));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 10px rgba(0,0,0,.35);
+    transition:transform .38s var(--ease),width .38s var(--ease),opacity .2s}
+  .seg-ind.no-anim{transition:none}
+  .seg.mini{background:rgba(0,0,0,.22)}
+  .seg.mini>button.on{color:var(--text) !important}
+  .subtabs button.on{border-bottom-color:var(--accent);color:var(--text)}
+
+  /* ---------- gráficos ---------- */
+  .legend-row{color:var(--muted)}
+  .sw.in,.tip .sq.in{background:var(--green)} .sw.out,.tip .sq.out{background:var(--red)}
+  .mk.pay{background:var(--green)}
+  .ln.bal{border-top-color:#f4f5f7} .ln.fc{border-top:2px dotted rgba(244,245,247,.55)}
+  .tip{background:rgba(22,24,28,.82);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+    border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 12px 30px rgba(0,0,0,.5);border-radius:12px}
+  .bc-track,.goal-bar,.si-bar,.bar{background:rgba(255,255,255,.06)}
+  .goal-bar i,.si-bar i{box-shadow:0 0 12px -2px currentColor}
+
+  /* ---------- cartão de crédito: metal fosco + contraste ---------- */
+  .face{background:
+      linear-gradient(180deg,rgba(0,0,0,0) 38%,rgba(0,0,0,.34)),
+      repeating-linear-gradient(100deg,rgba(255,255,255,.028) 0 1px,transparent 1px 3px),
+      radial-gradient(120% 80% at 0% 0%, rgba(255,255,255,.26), transparent 46%),
+      radial-gradient(90% 70% at 100% 100%, rgba(0,0,0,.28), transparent 60%),
+      linear-gradient(135deg, var(--c1), var(--c2) 55%, var(--c3));
+    border:1px solid rgba(255,255,255,.24);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -1px 0 rgba(0,0,0,.25),0 22px 44px -14px rgba(0,0,0,.65)}
+  .face::after{background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.16) 46%,rgba(255,255,255,.04) 52%,transparent 62%)}
+  .cc-name,.cc-val{text-shadow:0 1px 2px rgba(0,0,0,.35)}
+  .cc-lbl,.cc-small,.cc-of,.cc-inst{text-shadow:0 1px 2px rgba(0,0,0,.4)}
+  .cc-chip{background:linear-gradient(135deg,#f6e2ad,#c6a14f 55%,#e9cf8a);box-shadow:inset 0 0 0 1px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.5)}
+  .cc-st{background:rgba(0,0,0,.32);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .dots i{background:rgba(255,255,255,.2)} .dots i.on{background:var(--accent);box-shadow:0 0 10px var(--accent-glow)}
+
+  /* ---------- folhas (formulários) ---------- */
+  .sheet{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02)),rgba(18,20,24,.86);
+    border:0;-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 30px 80px rgba(0,0,0,.6)}
+  .backdrop{background:rgba(4,5,7,.5)}
+  @media (min-width:960px){ #form>.actions{background:rgba(18,20,24,.94)} }
+  .chip{background:var(--g1);border:1px solid rgba(255,255,255,.06)}
+  .chip.on{background:color-mix(in srgb, var(--accent) 12%, transparent);border-color:var(--accent-line);color:var(--text);
+    box-shadow:0 0 16px -6px var(--accent-glow)}
+  .months button{background:var(--g1);border:1px solid rgba(255,255,255,.06)}
+  .months button.on{background:color-mix(in srgb, var(--accent) 16%, transparent);color:var(--accent);border-color:var(--accent-line);
+    box-shadow:0 0 18px -6px var(--accent-glow)}
+  .toast{background:rgba(244,245,247,.92);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+
+  .bottom-shade{background:linear-gradient(to bottom, rgba(10,11,13,0), rgba(10,11,13,.86) 42%, #0a0b0d 72%)}
+
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{transition:none !important;animation:none !important}
+    button:active:not(:disabled){transform:none}
+  }
 </style>
 </head>
 <body>
@@ -1042,8 +1267,8 @@
           <div class="caption">Saldo do mês <span class="recv-tag" id="recvTag" hidden></span></div>
           <div class="cash-line num" id="cashLine" hidden></div>
           <div class="legend">
-            <span><i style="background:var(--green)"></i><span class="num" id="vIn">R$ 0,00</span>&nbsp;entradas</span>
-            <span><i style="background:#d95926"></i><span class="num" id="vOut">R$ 0,00</span>&nbsp;saídas</span>
+            <span><i style="background:var(--green);color:var(--green)"></i><span class="num" id="vIn">R$ 0,00</span>&nbsp;entradas</span>
+            <span><i style="background:var(--red);color:var(--red)"></i><span class="num" id="vOut">R$ 0,00</span>&nbsp;saídas</span>
           </div>
         </div>
         <div class="ring" id="ring">
@@ -2202,7 +2427,7 @@
 
   // ---------- Paletas (validadas para daltonismo contra o fundo dos cards) ----------
   const CAT_COLORS = ["#3987e5","#d95926","#199e70","#c98500","#d55181","#008300","#9085e9","#e66767"];
-  const C_IN = "#199e70", C_OUT = "#d95926";
+  const C_IN = "#34c48d", C_OUT = "#ea7a5f";
   // cor segue a categoria (posição dela na sua lista), nunca o ranking do mês
   const catColor = cat => { const i = catsFor("out").findIndex(c => c.name === cat); return i >= 0 && i < CAT_COLORS.length && cat !== "Outros" ? CAT_COLORS[i] : "#6e6e73"; };
   const compactBRL = c => { if (hideVals) return "•••"; const r = Math.abs(c)/100, s = c < 0 ? "−" : ""; return s + (r >= 1000 ? (r/1000).toFixed(r >= 10000 ? 0 : 1).replace(".", ",") + "mil" : String(Math.round(r))); };
@@ -2225,6 +2450,24 @@
     try { localStorage.setItem("mf-hide-values", hideVals ? "1" : "0"); } catch {}
     render();
   });
+  // Controles segmentados (.seg): uma pílula de vidro desliza até o botão ativo
+  const segInd = seg => {
+    let ind = seg.querySelector(":scope > .seg-ind");
+    if (!ind){ ind = document.createElement("span"); ind.className = "seg-ind no-anim"; seg.prepend(ind); }
+    const on = seg.querySelector(":scope > button.on");
+    if (!on || !on.offsetWidth){ ind.style.opacity = 0; return; }
+    ind.style.opacity = 1;
+    ind.style.width = on.offsetWidth + "px";
+    ind.style.transform = `translateX(${on.offsetLeft}px)`;
+    if (ind.classList.contains("no-anim")) requestAnimationFrame(() => ind.classList.remove("no-anim"));
+  };
+  const paintSegs = () => document.querySelectorAll(".seg").forEach(segInd);
+  let segRaf = 0;
+  const segSoon = () => { cancelAnimationFrame(segRaf); segRaf = requestAnimationFrame(paintSegs); };
+  new MutationObserver(muts => { if (muts.some(m => m.target.closest && m.target.closest(".seg, .backdrop, #cfgSheet") || m.type === "childList")) segSoon(); })
+    .observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:["class", "hidden"]});
+  addEventListener("resize", segSoon);
+
   function render(){
     paintHide();
     rebuildTxs();
@@ -2426,30 +2669,62 @@
     const step = niceStep((hi - lo) / 3), top = Math.ceil(hi / step) * step, bot = Math.floor(lo / step) * step;
     const x = d => X0 + (d - 1) / (dim - 1) * (X1 - X0), y = v => Y1 - (v - bot) / ((top - bot) || 1) * (Y1 - Y0);
     svg.replaceChildren();
+    // gradientes (área sob a curva e brilho do ponto "Hoje")
+    const acc = ACC(), gid = "balFill";
+    const defs = svgEl("defs", {});
+    const lg = svgEl("linearGradient", {id:gid, x1:0, y1:0, x2:0, y2:1});
+    lg.append(svgEl("stop", {offset:"0%", "stop-color":acc, "stop-opacity":.32}), svgEl("stop", {offset:"100%", "stop-color":acc, "stop-opacity":0}));
+    const rg = svgEl("radialGradient", {id:"balGlow"});
+    rg.append(svgEl("stop", {offset:"0%", "stop-color":acc, "stop-opacity":.55}), svgEl("stop", {offset:"100%", "stop-color":acc, "stop-opacity":0}));
+    defs.append(lg, rg); svg.append(defs);
+    // eixo: só a linha do zero; os valores ficam discretos à esquerda
     for (let v = bot; v <= top + 1; v += step){
-      svg.append(svgEl("line", {x1:X0, x2:X1, y1:y(v), y2:y(v), stroke: v === 0 ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.06)", "stroke-width": v === 0 ? 1.5 : 1}));
-      svg.append(svgEl("text", {x:X0 - 12, y:y(v) + 7, "text-anchor":"end", "font-size":19, fill:"#8e8e93"}, compactBRL(v)));
+      if (v === 0) svg.append(svgEl("line", {x1:X0, x2:X1, y1:y(0), y2:y(0), stroke:"rgba(255,255,255,.14)", "stroke-width":1}));
+      svg.append(svgEl("text", {x:X0 - 14, y:y(v) + 6, "text-anchor":"end", "font-size":16, fill:"#626770"}, compactBRL(v)));
     }
-    for (const d of [1, 10, 20, dim]) svg.append(svgEl("text", {x:x(d), y:244, "text-anchor":"middle", "font-size":19, fill:"#8e8e93"}, `dia ${d}`));
-    const path = (a, b) => { let s = ""; for (let d = a; d <= b; d++) s += `${d === a ? "M" : "L"}${x(d).toFixed(1)},${y(cum[d]).toFixed(1)}`; return s; };
+    for (const d of [1, 10, 20, dim]) svg.append(svgEl("text", {x:x(d), y:244, "text-anchor":"middle", "font-size":16, fill:"#626770"}, `dia ${d}`));
+    // curva suave sem ultrapassar os pontos (cúbica monotônica, Fritsch–Carlson)
+    const path = (a, b) => {
+      const P = []; for (let d = a; d <= b; d++) P.push([x(d), y(cum[d])]);
+      if (P.length < 2) return `M${P[0][0]},${P[0][1]}`;
+      const n = P.length, dx = [], m = [], t = [];
+      for (let i = 0; i < n - 1; i++){ dx[i] = P[i+1][0] - P[i][0]; m[i] = (P[i+1][1] - P[i][1]) / dx[i]; }
+      t[0] = m[0]; t[n-1] = m[n-2];
+      for (let i = 1; i < n - 1; i++) t[i] = m[i-1] * m[i] <= 0 ? 0 : (m[i-1] + m[i]) / 2;
+      for (let i = 0; i < n - 1; i++){
+        if (m[i] === 0){ t[i] = 0; t[i+1] = 0; continue; }
+        const al = t[i] / m[i], be = t[i+1] / m[i], h2 = al*al + be*be;
+        if (h2 > 9){ const k = 3 / Math.sqrt(h2); t[i] = k * al * m[i]; t[i+1] = k * be * m[i]; }
+      }
+      let s = `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}`;
+      for (let i = 0; i < n - 1; i++){
+        const h3 = dx[i] / 3;
+        s += `C${(P[i][0] + h3).toFixed(1)},${(P[i][1] + t[i]*h3).toFixed(1)} ${(P[i+1][0] - h3).toFixed(1)},${(P[i+1][1] - t[i+1]*h3).toFixed(1)} ${P[i+1][0].toFixed(1)},${P[i+1][1].toFixed(1)}`;
+      }
+      return s;
+    };
+    const base = y(Math.max(bot, Math.min(0, top)));
     if (today >= 1){
       const p = path(1, today);
-      svg.append(svgEl("path", {d: p + `L${x(today)},${y(Math.max(bot, Math.min(0, top)))}L${x(1)},${y(Math.max(bot, Math.min(0, top)))}Z`, fill:ACC(), "fill-opacity":.10}));
-      svg.append(svgEl("path", {d:p, fill:"none", stroke:"#f5f5f7", "stroke-width":3, "stroke-linejoin":"round", "stroke-linecap":"round"}));
+      svg.append(svgEl("path", {d: p + `L${x(today)},${base}L${x(1)},${base}Z`, fill:`url(#${gid})`}));
+      svg.append(svgEl("path", {d:p, fill:"none", stroke:"#f4f5f7", "stroke-width":2.6, "stroke-linejoin":"round", "stroke-linecap":"round"}));
     }
-    if (today < dim) svg.append(svgEl("path", {d: path(Math.max(1, today), dim), fill:"none", stroke:"#f5f5f7", "stroke-opacity":.6, "stroke-width":2.5, "stroke-dasharray":"7 7"}));
-    if (mk === nowK){
-      svg.append(svgEl("line", {x1:x(today), x2:x(today), y1:Y0 - 6, y2:Y1, stroke:"rgba(255,255,255,.25)", "stroke-dasharray":"3 5"}));
-      svg.append(svgEl("rect", {x:x(today) - 30, y:0, width:60, height:22, rx:11, fill:"rgba(255,255,255,.10)"}));
-      svg.append(svgEl("text", {x:x(today), y:16, "text-anchor":"middle", "font-size":15, "font-weight":600, fill:"#f5f5f7"}, "Hoje"));
-    }
-    // marcadores: recebimentos (verde) e faturas (laranja) com anel na cor do fundo
+    if (today < dim) svg.append(svgEl("path", {d: path(Math.max(1, today), dim), fill:"none", stroke:"#f4f5f7", "stroke-opacity":.45, "stroke-width":2.2, "stroke-linecap":"round", "stroke-dasharray":"0.1 7"}));
+    // marcadores: recebimentos (verde) e faturas (âmbar), pequenos
     for (let d = 1; d <= dim; d++){
       const kinds = new Set(days[d].ev.map(e => e.kind));
-      if (kinds.has("pay")) svg.append(svgEl("circle", {cx:x(d), cy:y(cum[d]) - 14, r:7, fill:"#4cd38a", stroke:"#141615", "stroke-width":3}));
-      if (kinds.has("bill")) svg.append(svgEl("circle", {cx:x(d), cy:y(cum[d]) + 14, r:7, fill:"#f5b041", stroke:"#141615", "stroke-width":3}));
+      if (kinds.has("pay")) svg.append(svgEl("circle", {cx:x(d), cy:y(cum[d]) - 13, r:4.5, fill:"#34c48d", stroke:"#121418", "stroke-width":2.5}));
+      if (kinds.has("bill")) svg.append(svgEl("circle", {cx:x(d), cy:y(cum[d]) + 13, r:4.5, fill:"#f2b45a", stroke:"#121418", "stroke-width":2.5}));
     }
-    svg.append(svgEl("text", {x:X1, y:Math.max(42, Math.min(Y1 - 6, y(cum[dim]) - 14)), "text-anchor":"end", "font-size":20, "font-weight":700, fill:"#f5f5f7"}, compactBRL(cum[dim])));
+    if (mk === nowK){
+      const tx = x(today), ty = y(cum[today]);
+      svg.append(svgEl("line", {x1:tx, x2:tx, y1:Y0, y2:Y1, stroke:"rgba(255,255,255,.12)", "stroke-dasharray":"2 5"}));
+      svg.append(svgEl("circle", {cx:tx, cy:ty, r:20, fill:"url(#balGlow)"}));
+      svg.append(svgEl("circle", {cx:tx, cy:ty, r:6, fill:acc, stroke:"#121418", "stroke-width":2.5}));
+      svg.append(svgEl("rect", {x:tx - 28, y:0, width:56, height:21, rx:10.5, fill:"rgba(255,255,255,.08)", stroke:"rgba(255,255,255,.12)"}));
+      svg.append(svgEl("text", {x:tx, y:15, "text-anchor":"middle", "font-size":13.5, "font-weight":600, fill:"#f4f5f7"}, "Hoje"));
+    }
+    svg.append(svgEl("text", {x:X1, y:Math.max(42, Math.min(Y1 - 6, y(cum[dim]) - 14)), "text-anchor":"end", "font-size":19, "font-weight":650, fill:"#f4f5f7"}, compactBRL(cum[dim])));
     $("balSub").textContent = today === dim ? `Fechou em ${brl(cum[dim])}` : `Previsão para o fim do mês: ${brl(cum[dim])}`;
     const be = $("balEnd");
     be.hidden = today === 0 && cum[dim] === 0;
@@ -2493,14 +2768,23 @@
     const y = v => Y1 - v / top * (Y1 - Y0);
     const gw = (X1 - X0) / n, bw = Math.min(26, gw * 0.34);
     svg.replaceChildren();
+    const gp = svg.id || "io";
+    const defs = svgEl("defs", {});
+    for (const [nm, c] of [["in", C_IN], ["out", C_OUT]]){
+      const lg = svgEl("linearGradient", {id:`${gp}-${nm}`, x1:0, y1:0, x2:0, y2:1});
+      lg.append(svgEl("stop", {offset:"0%", "stop-color":c, "stop-opacity":1}), svgEl("stop", {offset:"100%", "stop-color":c, "stop-opacity":.35}));
+      defs.append(lg);
+    }
+    svg.append(defs);
     for (let v = 0; v <= top + 1; v += step){
-      svg.append(svgEl("line", {x1:X0, x2:X1, y1:y(v), y2:y(v), stroke: v === 0 ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.06)"}));
-      svg.append(svgEl("text", {x:X0 - 12, y:y(v) + 7, "text-anchor":"end", "font-size":19, fill:"#8e8e93"}, compactBRL(v)));
+      svg.append(svgEl("line", {x1:X0, x2:X1, y1:y(v), y2:y(v), stroke: v === 0 ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.035)"}));
+      svg.append(svgEl("text", {x:X0 - 14, y:y(v) + 6, "text-anchor":"end", "font-size":16, fill:"#626770"}, compactBRL(v)));
     }
     const bar = (cx, v, color, dim_) => {
       const hh = Math.max(v > 0 ? 3 : 0, Y1 - y(v));
-      const r = Math.min(4, bw/2, hh);       // ponta arredondada só em cima, apoiada na linha de base
-      return svgEl("path", {d:`M${cx},${Y1}V${Y1-hh+r}Q${cx},${Y1-hh} ${cx+r},${Y1-hh}H${cx+bw-r}Q${cx+bw},${Y1-hh} ${cx+bw},${Y1-hh+r}V${Y1}Z`, fill:color, "fill-opacity": dim_ ? .55 : 1});
+      const r = Math.min(9, bw/2, hh);       // topo bem arredondado, apoiado na linha de base
+      const fill = color === C_IN ? `url(#${gp}-in)` : color === C_OUT ? `url(#${gp}-out)` : color;
+      return svgEl("path", {d:`M${cx},${Y1}V${Y1-hh+r}Q${cx},${Y1-hh} ${cx+r},${Y1-hh}H${cx+bw-r}Q${cx+bw},${Y1-hh} ${cx+bw},${Y1-hh+r}V${Y1}Z`, fill, "fill-opacity": dim_ ? .45 : 1});
     };
     const groups = [];
     keys.forEach((k, i) => {
@@ -2509,7 +2793,7 @@
       if (tracks) for (const tx of [gx - bw - 1, gx + 1]) g.append(svgEl("rect", {x:tx, y:Y0, width:bw, height:Y1 - Y0, rx:Math.min(8, bw/2), fill:"rgba(255,255,255,.04)", stroke:"rgba(255,255,255,.05)"}));
       g.append(bar(gx - bw - 1, vals[i].inC, C_IN, !cur), bar(gx + 1, vals[i].outC, C_OUT, !cur));
       if (n <= 6 || i % 2 === (n - 1) % 2)
-        g.append(svgEl("text", {x:gx, y:226, "text-anchor":"middle", "font-size":19, "font-weight": cur ? 700 : 400, fill: cur ? "#f5f5f7" : "#8e8e93"}, monAbbr(k)));
+        g.append(svgEl("text", {x:gx, y:226, "text-anchor":"middle", "font-size":16, "font-weight": cur ? 650 : 450, fill: cur ? "#f4f5f7" : "#626770"}, monAbbr(k)));
       const hit = svgEl("rect", {x:X0 + i*gw, y:0, width:gw, height:232, fill:"transparent"});
       g.append(hit); svg.append(g); groups.push({hit, gx, i});
     });
@@ -2534,7 +2818,7 @@
 
   // ---------- Pilha de cartões (arrastar para o lado / tocar para virar) ----------
   const CARD_SKINS = [
-    ["#ffb240","#ff7a00","#6b2a00"], ["#4a4a50","#2a2a2e","#121214"], ["#b8456a","#7a1f3d","#2c0b17"],
+    ["#f4a84c","#dd6512","#4f1d03"], ["#4a4a50","#2a2a2e","#121214"], ["#b8456a","#7a1f3d","#2c0b17"],
     ["#2fa58f","#16675a","#082622"], ["#5f6bf0","#3138a8","#141748"], ["#d8b27a","#9a7442","#3b2a14"]
   ];
   let stackIdx = 0, flipped = new Set();
@@ -3530,12 +3814,12 @@
     const x = i => X0 + i / Math.max(1, series.length - 1) * (X1 - X0), y = v => Y1 - (v - bot) / (top - bot) * (Y1 - Y0);
     for (let v = bot; v <= top + 1; v += step){
       svg.append(svgEl("line", {x1:X0, x2:X1, y1:y(v), y2:y(v), stroke: v === 0 ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.06)", "stroke-dasharray": v === 0 ? "" : "4 6"}));
-      svg.append(svgEl("text", {x:X0 - 12, y:y(v) + 7, "text-anchor":"end", "font-size":19, fill:"#8e8e93"}, compactBRL(v)));
+      svg.append(svgEl("text", {x:X0 - 14, y:y(v) + 6, "text-anchor":"end", "font-size":16, fill:"#626770"}, compactBRL(v)));
     }
     const ticks = 5;
     for (let t = 0; t < ticks; t++){
       const i = Math.round(t / (ticks - 1) * (series.length - 1));
-      svg.append(svgEl("text", {x:x(i), y:250, "text-anchor":"middle", "font-size":19, fill:"#8e8e93"}, shortDate(series[i].d)));
+      svg.append(svgEl("text", {x:x(i), y:250, "text-anchor":"middle", "font-size":16, fill:"#626770"}, shortDate(series[i].d)));
     }
     // linha suave em degraus (step-after) com área
     let p = `M${x(0)},${y(series[0].v)}`;
@@ -3859,25 +4143,25 @@
     // grade recessiva + eixo
     for (let v = 0; v <= top + 1; v += step){
       svg.append(el("line", {x1:X0, x2:X1, y1:yy(v), y2:yy(v), stroke: v === 0 ? "#48484a" : "rgba(255,255,255,.07)", "stroke-width": v === 0 ? 1.5 : 1}));
-      svg.append(el("text", {x:X0 - 12, y:yy(v) + 7, "text-anchor":"end", "font-size":20, fill:"#8e8e93"}, compact(v)));
+      svg.append(el("text", {x:X0 - 14, y:yy(v) + 6, "text-anchor":"end", "font-size":17, fill:"#626770"}, compact(v)));
     }
-    for (const d of [1, 10, 20, 30]) svg.append(el("text", {x:x(d), y:272, "text-anchor":"middle", "font-size":20, fill:"#8e8e93"}, `dia ${d}`));
+    for (const d of [1, 10, 20, 30]) svg.append(el("text", {x:x(d), y:272, "text-anchor":"middle", "font-size":17, fill:"#626770"}, `dia ${d}`));
     const path = (cum, last) => { let s = ""; for (let d = 1; d <= last; d++) s += `${d === 1 ? "M" : "L"}${x(d).toFixed(1)},${yy(cum[d]).toFixed(1)}`; return s; };
     svg.append(el("path", {d: path(P.cum, pdim), fill:"none", stroke:"#3987e5", "stroke-width":3, "stroke-dasharray":"8 7", "stroke-linejoin":"round"}));
     // área suave sob a linha atual
     const curPath = path(C.cum, today);
     svg.append(el("path", {d: curPath + `L${x(today)},${Y1}L${x(1)},${Y1}Z`, fill:"rgba(217,89,38,.12)"}));
-    svg.append(el("path", {d: curPath, fill:"none", stroke:"#d95926", "stroke-width":3.5, "stroke-linejoin":"round", "stroke-linecap":"round"}));
+    svg.append(el("path", {d: curPath, fill:"none", stroke:"#ea7a5f", "stroke-width":3.5, "stroke-linejoin":"round", "stroke-linecap":"round"}));
     if (isCur) svg.append(el("line", {x1:x(today), x2:x(today), y1:Y0, y2:Y1, stroke:"rgba(255,255,255,.18)", "stroke-dasharray":"3 5"}));
     // pontos e rótulos diretos só nas pontas
     const curEnd = [x(today), yy(C.cum[today])], prevEnd = [x(pdim), yy(P.cum[pdim])];
-    svg.append(el("circle", {cx:prevEnd[0], cy:prevEnd[1], r:6, fill:"#3987e5", stroke:"#1c1c1e", "stroke-width":3}));
-    svg.append(el("circle", {cx:curEnd[0], cy:curEnd[1], r:8, fill:"#d95926", stroke:"#1c1c1e", "stroke-width":3}));
+    svg.append(el("circle", {cx:prevEnd[0], cy:prevEnd[1], r:6, fill:"#3987e5", stroke:"#141619", "stroke-width":3}));
+    svg.append(el("circle", {cx:curEnd[0], cy:curEnd[1], r:8, fill:"#ea7a5f", stroke:"#141619", "stroke-width":3}));
     let lc = curEnd[1] - 16, lp = prevEnd[1] - 16;
     if (Math.abs(lc - lp) < 24 && Math.abs(curEnd[0] - prevEnd[0]) < 140) lp = lc + (lp >= lc ? 26 : -26);
-    svg.append(el("text", {x: Math.min(curEnd[0], X1 - 4), y: Math.max(22, lc), "text-anchor": curEnd[0] > X1 - 80 ? "end" : "middle", "font-size":21, "font-weight":700, fill:"#f5f5f7"}, compact(C.cum[today])));
+    svg.append(el("text", {x: Math.min(curEnd[0], X1 - 4), y: Math.max(22, lc), "text-anchor": curEnd[0] > X1 - 80 ? "end" : "middle", "font-size":19, "font-weight":650, fill:"#f4f5f7"}, compact(C.cum[today])));
     if (Math.abs(prevEnd[0] - curEnd[0]) > 60 || Math.abs(lp - lc) >= 24)
-      svg.append(el("text", {x: X1 + 8, y: Math.max(22, Math.min(Y1, prevEnd[1] + 7)), "font-size":19, fill:"#aeaeb2"}, compact(P.cum[pdim])));
+      svg.append(el("text", {x: Math.min(W - 4, X1 + 8), y: Math.max(22, Math.min(Y1, prevEnd[1] + 7)), "font-size":16, fill:"#8f949c"}, compact(P.cum[pdim])));
 
     $("aLegCur").textContent = isCur ? `${mon(mk)} (até hoje)` : mon(mk);
     $("aLegPrev").textContent = mon(pk);
@@ -3890,7 +4174,7 @@
 
     // camada de hover/toque: linha-guia + dica com os dois meses
     const guide = el("line", {y1:Y0, y2:Y1, stroke:"rgba(255,255,255,.35)", "stroke-width":1.5, visibility:"hidden"});
-    const dotC = el("circle", {r:7, fill:"#d95926", stroke:"#1c1c1e", "stroke-width":3, visibility:"hidden"});
+    const dotC = el("circle", {r:7, fill:"#ea7a5f", stroke:"#141619", "stroke-width":3, visibility:"hidden"});
     const dotP = el("circle", {r:6, fill:"#3987e5", stroke:"#1c1c1e", "stroke-width":3, visibility:"hidden"});
     const hit = el("rect", {x:X0 - 20, y:0, width:X1 - X0 + 40, height:260, fill:"transparent", style:"cursor:crosshair"});
     svg.append(guide, dotP, dotC, hit);
