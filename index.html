@@ -1427,6 +1427,38 @@
   .obj-add:hover{background:var(--surface)}
   .obj-add svg{width:18px;height:18px}
   .obj-note{text-align:center;color:var(--muted2);font-size:12.5px;margin-bottom:10px}
+
+  /* ======================= Gastos para revisar (vindos do atalho do iPhone) ======================= */
+  .rev-pop{position:fixed;left:50%;transform:translateX(-50%);z-index:5;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 74px);
+    display:flex;align-items:center;gap:10px;min-height:48px;padding:7px 16px 7px 8px;border:0;border-radius:999px;cursor:pointer;
+    background:#f5f5f7;color:#0b0b0c;font-weight:600;font-size:14.5px;white-space:nowrap;box-shadow:0 14px 36px rgba(0,0,0,.55);
+    animation:revIn .32s var(--ease)}
+  .rev-pop:active:not(:disabled){transform:translateX(-50%) scale(.98)}
+  .rev-n{min-width:32px;height:32px;padding:0 9px;border-radius:999px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font-weight:700}
+  @keyframes revIn{from{opacity:0;transform:translateX(-50%) translateY(14px)}to{opacity:1;transform:translateX(-50%)}}
+  body.has-rev .toast{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 134px)}
+  body.has-rev .wrap{padding-bottom:calc(196px + env(safe-area-inset-bottom,0px))}
+  .rev-list{display:grid;gap:10px}
+  .rev-it{background:var(--surface-2);border-radius:20px;padding:14px}
+  .rev-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+  .rev-top .avatar{width:40px;height:40px}
+  .rev-nm{font-weight:600;font-size:15px;overflow-wrap:anywhere}
+  .rev-meta{color:var(--muted);font-size:13px;margin-top:2px}
+  .rev-amt{font-weight:650;font-size:16px;text-align:right;white-space:nowrap}
+  .rev-amt small{display:block;font-weight:450;font-size:12px;color:var(--muted)}
+  .rev-warn{color:var(--warn);font-size:13px;margin-top:10px}
+  .rev-act{display:flex;gap:8px;margin-top:12px}
+  .rev-act button{flex:1;min-height:44px;border:0;border-radius:999px;background:var(--surface-3);color:var(--text);font-weight:600;font-size:14px;cursor:pointer}
+  .rev-act .go{background:#f5f5f7;color:#0b0b0c}
+  .rev-act .no{flex:0 0 auto;padding:0 14px;background:transparent;color:var(--red)}
+  .rev-act button:disabled{opacity:.5}
+  #revAll{margin-top:14px}
+  @media (min-width:960px){
+    .rev-pop{left:auto;right:32px;bottom:32px;transform:none;animation:none}
+    .rev-pop:active:not(:disabled){transform:scale(.98)}
+    body.has-rev .toast{bottom:32px}
+    body.has-rev .wrap{padding-bottom:110px}
+  }
 </style>
 </head>
 <body>
@@ -1736,6 +1768,20 @@
   </div>
 </div>
 
+<!-- ===== Gastos para revisar ===== -->
+<button type="button" class="rev-pop" id="revPop" aria-haspopup="dialog" hidden><span class="rev-n num" id="revN"></span><span id="revTxt"></span></button>
+<div class="backdrop" id="bdRev">
+  <div class="sheet rev-sheet" role="dialog" aria-modal="true" aria-labelledby="revTitle">
+    <div class="sheet-top">
+      <div><h2 id="revTitle">Para revisar</h2><div class="caption">Só entram na fatura depois que você confirmar.</div></div>
+      <button type="button" class="x-btn" id="revClose" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="rev-list" id="revList"></div>
+    <div class="err" id="revErr" role="alert"></div>
+    <button type="button" class="btn primary wide" id="revAll" hidden></button>
+  </div>
+</div>
+
 <!-- ===== Formulário de lançamento ===== -->
 <div class="backdrop" id="bd">
   <form class="sheet" id="form" autocomplete="off">
@@ -1965,6 +2011,8 @@
   const TABS = {resumo:"Resumo", divisao:"Divisão", analise:"Análise"};
   const tabFromHash = () => { const k = location.hash.slice(1); return TABS[k] ? k : "resumo"; };
   let tab = tabFromHash();
+  let pending = [];      // gastos do atalho do iPhone à espera de revisão (não entram em nenhum cálculo)
+  let reviewing = false; // o formulário está aberto para um gasto da revisão
   let editing = null, fType = "out", fCat = null, formMode = "me";
   let store = null;
   const invOpen = new Set();
@@ -2471,9 +2519,10 @@
       if (loading){ again = true; return; }
       loading = true;
       try {
-        const [tx, pr] = await Promise.all([
+        const [tx, pr, pe] = await Promise.all([
           supa.from("transactions").select("user_id,id,data"),
-          supa.from("profiles").select("data").eq("user_id", me.id).maybeSingle()
+          supa.from("profiles").select("data").eq("user_id", me.id).maybeSingle(),
+          supa.from("pending_expenses").select("id,data").eq("user_id", me.id).order("created_at", {ascending: false})
         ]);
         if (tx.error) throw tx.error;
         if (pr.error) throw pr.error;
@@ -2490,6 +2539,13 @@
         const prof = pr.data ? pr.data.data : {};
         cb.onProfile(prof);
         cb.onTx(list);
+        if (pe.error) console.error("gastos para revisar", pe.error);      // a revisão não pode derrubar o resto do app
+        else {
+          // já confirmado, mas a remoção da fila falhou: não mostra de novo e tenta remover outra vez
+          const done = pe.data.filter(r => mine.has(r.id)).map(r => r.id);
+          if (done.length) supa.from("pending_expenses").delete().eq("user_id", me.id).in("id", done).then(() => {});
+          cb.onPending(pe.data.filter(r => !mine.has(r.id)).map(r => ({...r.data, id: r.id})));
+        }
         syncShared(normProfile(prof));
         setSync("ok", "Sincronizado");
       } catch (e){ console.error(e); setSync("warn", "Erro ao sincronizar"); }
@@ -2499,11 +2555,12 @@
     const clean = tx => { const {id, ext, ...body} = tx; return body; };
     return {
       mode: "supabase",
-      subscribe(onTx, onProfile){
-        cb = {onTx, onProfile};
+      subscribe(onTx, onProfile, onPending){
+        cb = {onTx, onProfile, onPending};
         load();
         supa.channel("financas")
           .on("postgres_changes", {event: "*", schema: "public", table: "transactions"}, soon)
+          .on("postgres_changes", {event: "*", schema: "public", table: "pending_expenses"}, soon)
           .on("postgres_changes", {event: "*", schema: "public", table: "profiles", filter: `user_id=eq.${me.id}`}, soon)
           .subscribe();
         document.addEventListener("visibilitychange", () => { if (!document.hidden) soon(); });
@@ -2525,6 +2582,11 @@
       async remove(id){
         if (String(id).startsWith("p:")) throw new Error("Lançamento da outra conta");
         const {error} = await supa.from("transactions").delete().eq("user_id", me.id).eq("id", id);
+        if (error) throw error;
+        soon();
+      },
+      async removePending(ids){
+        const {error} = await supa.from("pending_expenses").delete().eq("user_id", me.id).in("id", ids);
         if (error) throw error;
         soon();
       },
@@ -2657,7 +2719,9 @@
         profile = normProfile(p); applyAccent(); render();
         if ($("bd").classList.contains("open")) { buildAccounts(); renderCats(); updateHints(); }
         if ($("bdCfg").classList.contains("open") && !typingInCfg()) renderCfg();
-      }
+        renderReview();
+      },
+      list => { pending = list; renderReview(); }
     );
   }
   async function saveProfile(next){
@@ -2734,6 +2798,7 @@
 
   function render(){
     paintHide();
+    renderReview();
     try { if (typeof renderComCard === "function" && tab === "resumo") queueMicrotask(renderComCard); } catch {}
     rebuildTxs();
     const sameYear = view.getFullYear() === new Date().getFullYear();
@@ -3395,7 +3460,7 @@
   let fromDivision = false;
   function paintMode(){
     const partner = formMode === "partner";
-    $("formTitle").textContent = editing ? "Editar lançamento" : fromDivision ? "Novo gasto dividido" : "Novo lançamento";
+    $("formTitle").textContent = reviewing ? "Revisar gasto" : editing ? "Editar lançamento" : fromDivision ? "Novo gasto dividido" : "Novo lançamento";
     $("fSeg").hidden = false;
     // a outra pessoa só paga gasto ou conta; na aba Divisão não há receita
     const noIncome = partner || fromDivision;
@@ -3406,16 +3471,17 @@
     $("payerOther").textContent = name();
     document.querySelectorAll("#payerSeg button").forEach(b => b.classList.toggle("on", b.dataset.payer === formMode));
   }
-  function openForm(tx, mode){
+  function openForm(tx, mode, review){
     if (tx && tx.ext){ toast(`Registrado na conta de ${nameL()}. Só quem registrou pode editar.`); return; }
     if (tx && tx.virtual){ closeForm(); openCfg("fix:" + tx.fixed); return; }
     editing = tx || null;
+    reviewing = !!(tx && review);
     formMode = tx ? (isPartner(tx) ? "partner" : "me") : (mode === "partner" ? "partner" : "me");
-    fromDivision = tab === "divisao";
+    fromDivision = tab === "divisao" && !reviewing;
     const partner = formMode === "partner";
     paintMode();
     buildAccounts();
-    $("fAmount").value = tx ? centsInput(tx.cents) : "";
+    $("fAmount").value = tx && !(reviewing && !tx.cents) ? centsInput(tx.cents) : "";
     $("fDesc").value = tx ? (tx.desc||"") : "";
     $("fDate").value = tx ? tx.date : (monthKey(view)===monthKey(new Date()) ? ymd(new Date()) : ymd(view));
     const acc = !tx ? accts()[0]
@@ -3432,13 +3498,15 @@
     fCat = tx ? tx.cat : null;
     $("fErr").textContent = ""; $("newCat").classList.remove("open"); $("newCatName").value="";
     $("fDel").hidden = !tx; $("fDel").textContent = tx && instOf(tx) > 1 ? "Excluir compra" : "Excluir"; $("fDel").dataset.confirm = "";
+    if (reviewing) $("fDel").textContent = "Descartar";
+    $("fSave").textContent = reviewing ? "Confirmar" : "Salvar";
     setType(partner ? "out" : (tx ? tx.type : "out"));
     if (fromDivision && fType === "in") setType("out");
     $("bd").classList.add("open");
     $("fHeard").hidden = true;
-    if (!tx && !openForm.quiet) setTimeout(() => $("fAmount").focus(), 50);
+    if ((!tx && !openForm.quiet) || (reviewing && !tx.cents)) setTimeout(() => $("fAmount").focus(), 50);
   }
-  function closeForm(){ $("bd").classList.remove("open"); editing = null; }
+  function closeForm(){ $("bd").classList.remove("open"); editing = null; reviewing = false; }
 
   document.querySelectorAll("#fSeg button").forEach(b => b.addEventListener("click", () => setType(b.dataset.type)));
   ["fAcc","fInst","fDate","fSplit","fRep","fRec"].forEach(id => $(id).addEventListener("change", updateHints));
@@ -3560,7 +3628,8 @@
       if (past > 0 && past < installments){
         const same = editing && editing.date === tx.date && instOf(editing) === installments && (editing.cardId||"") === (tx.cardId||"")
                      && (editing.skipBefore || editing.pastAll);
-        if (same){ if (editing.skipBefore) tx.skipBefore = editing.skipBefore; else tx.pastAll = true; }
+        if (reviewing) tx.pastAll = true;       // compra nova confirmada com atraso: valem todas as parcelas
+        else if (same){ if (editing.skipBefore) tx.skipBefore = editing.skipBefore; else tx.pastAll = true; }
         else {
           const ans = await askPast(past, installments);
           if (!ans) return;
@@ -3569,10 +3638,11 @@
       }
     }
 
-    const wasEditing = !!editing;
+    const wasEditing = !!editing && !reviewing, wasReview = reviewing;
     $("fSave").disabled = true;
     try {
       await store.save(tx);
+      if (wasReview) await leaveReview([tx.id]);
       let key = (tab === "divisao" && (partner || split)) || partner ? divStart(tx)
                 : card ? invoiceKeyFor(tx.date, card) : tx.date.slice(0,7);
       if (tx.skipBefore && key < tx.skipBefore) key = tx.skipBefore;
@@ -3589,6 +3659,12 @@
 
   $("fDel").addEventListener("click", async () => {
     const b = $("fDel");
+    if (reviewing){
+      if (!b.dataset.confirm){ b.dataset.confirm = "1"; b.textContent = "Descartar mesmo?"; return; }
+      try { await discardReview(editing.id); closeForm(); }
+      catch { $("fErr").textContent = "Não foi possível descartar."; }
+      return;
+    }
     if (!b.dataset.confirm){
       b.dataset.confirm = "1";
       b.textContent = instOf(editing) > 1 ? `Excluir as ${instOf(editing)} parcelas?` : "Confirmar?";
@@ -3597,6 +3673,76 @@
     try { await store.remove(editing.id); closeForm(); render(); toast("Lançamento excluído"); }
     catch { $("fErr").textContent = "Não foi possível excluir."; }
   });
+
+  // ---------- Gastos para revisar (o atalho do iPhone grava em pending_expenses) ----------
+  const revReady = t => t.cents > 0 && !t.obs && t.cents >= (t.installments || 1);
+  function dropPending(ids){ pending = pending.filter(t => !ids.includes(t.id)); renderReview(); }
+  // O lançamento já foi gravado com o mesmo id; se a remoção falhar, o próximo carregamento limpa a fila.
+  async function leaveReview(ids){
+    dropPending(ids);
+    try { await store.removePending(ids); } catch (e){ console.error("fila de revisão", e); }
+  }
+  async function discardReview(id){ await store.removePending([id]); dropPending([id]); toast("Gasto descartado"); }
+  // Gasto da fila -> lançamento, só com os campos que o app usa
+  function reviewTx(t){
+    const card = profile.cards.find(c => c.id === t.cardId), n = card ? t.installments || 1 : 1;
+    const tx = {id: t.id, type: "out", cents: t.cents, cat: catsFor("out").some(c => c.name === t.cat) ? t.cat : "Outros",
+                account: card ? card.name : (t.account || accts()[0]), installments: n, desc: t.desc || "", date: t.date, createdAt: t.createdAt || Date.now()};
+    if (card) tx.cardId = card.id;
+    const curK = monthKey(new Date()), first = card ? invoiceKeyFor(t.date, card) : t.date.slice(0,7);
+    if (n > 1 && first < curK && shiftKey(first, n - 1) >= curK) tx.pastAll = true;
+    return tx;
+  }
+  let revBusy = false;
+  async function confirmReview(items){
+    if (revBusy || !items.length) return;
+    revBusy = true; $("revErr").textContent = ""; renderReview();
+    try {
+      await store.saveMany(items.map(reviewTx));
+      await leaveReview(items.map(t => t.id));
+      toast(items.length === 1 ? "Gasto lançado" : `${items.length} gastos lançados`);
+    } catch (e){ console.error(e); $("revErr").textContent = "Não foi possível lançar. Tente de novo."; }
+    finally { revBusy = false; renderReview(); }
+  }
+  let revAsk = null;     // gasto com "Descartar" tocado uma vez
+  function reviewItem(t){
+    const ready = revReady(t), n = t.installments || 1, card = profile.cards.find(c => c.id === t.cardId);
+    const act = (cls, text, fn) => h("button", {type:"button", class:cls, text, disabled: revBusy, onclick: fn});
+    return h("div", {class:"rev-it"},
+      h("div", {class:"rev-top"},
+        h("div", {class:"avatar"}, catIcon("out", t.cat)),
+        h("div", {}, h("div", {class:"rev-nm", text: t.desc || "Compra sem nome"}),
+          h("div", {class:"rev-meta", text: [t.cat, dayLabel(t.date), card ? card.name : t.account].filter(Boolean).join(" · ")})),
+        h("div", {class:"rev-amt num"}, t.cents > 0 ? brl(t.cents) : "R$ —", t.cents > 0 && n > 1 && h("small", {text:`${n}x de ${brl(splitCents(t.cents, n)[1])}`}))),
+      !ready && h("div", {class:"rev-warn", text: t.obs || (t.cents > 0 ? "Confira as parcelas." : "O valor não veio. Toque em Editar para informar.")}),
+      h("div", {class:"rev-act"},
+        act("no", revAsk === t.id ? "Descartar mesmo?" : "Descartar", async () => {
+          if (revAsk !== t.id){ revAsk = t.id; renderReview(); return; }
+          revAsk = null;
+          try { await discardReview(t.id); } catch { $("revErr").textContent = "Não foi possível descartar. Tente de novo."; renderReview(); }
+        }),
+        act(ready ? "" : "go", "Editar", () => { revAsk = null; openForm(t, null, true); }),
+        ready && act("go", "Confirmar", () => confirmReview([t]))));
+  }
+  function renderReview(){
+    const n = pending.length, ok = pending.filter(revReady);
+    $("revPop").hidden = !n;
+    document.body.classList.toggle("has-rev", !!n);
+    $("revN").textContent = n;
+    $("revTxt").textContent = n === 1 ? "gasto para revisar" : "gastos para revisar";
+    if (!n){ $("bdRev").classList.remove("open"); return; }
+    if (!$("bdRev").classList.contains("open")) return;
+    $("revList").replaceChildren(...pending.map(reviewItem));
+    $("revAll").hidden = ok.length < 2;
+    $("revAll").disabled = revBusy;
+    $("revAll").textContent = `Confirmar ${ok.length === n ? "todos" : "os prontos"} (${ok.length})`;
+  }
+  const closeReview = () => { revAsk = null; $("bdRev").classList.remove("open"); };
+  $("revPop").addEventListener("click", () => { $("revErr").textContent = ""; $("bdRev").classList.add("open"); renderReview(); });
+  $("revClose").addEventListener("click", closeReview);
+  $("bdRev").addEventListener("click", e => { if (e.target === $("bdRev")) closeReview(); });
+  $("revAll").addEventListener("click", () => confirmReview(pending.filter(revReady)));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeReview(); });
 
   // ---------- Ditado: fala -> lançamento preenchido ----------
   // O reconhecimento de voz é do navegador (ou do Claude, dentro do artifact); a frase é interpretada aqui no app.
