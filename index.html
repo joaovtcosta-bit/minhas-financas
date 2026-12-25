@@ -1438,6 +1438,19 @@
   @keyframes revIn{from{opacity:0;transform:translateX(-50%) translateY(14px)}to{opacity:1;transform:translateX(-50%)}}
   body.has-rev .toast{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 134px)}
   body.has-rev .wrap{padding-bottom:calc(196px + env(safe-area-inset-bottom,0px))}
+  /* pop-up de confirmação */
+  #bdAsk{z-index:15;align-items:center;padding:24px}
+  .ask{width:min(340px,100%);padding:24px 20px 18px;border-radius:26px;background:var(--surface-2);text-align:center;
+    box-shadow:0 0 0 1px var(--line-2),0 30px 80px rgba(0,0,0,.65);animation:askIn .2s var(--ease)}
+  @keyframes askIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:none}}
+  .ask h3{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}
+  .ask p{margin:8px 0 0;color:var(--muted);font-size:14.5px;line-height:1.45;overflow-wrap:anywhere}
+  .ask p:empty{display:none}
+  .ask-act{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+  .ask-act button{min-height:48px;padding:8px 10px;border:0;border-radius:999px;font-weight:600;font-size:15px;cursor:pointer;background:var(--surface-3);color:var(--text)}
+  .ask-act .yes{background:#f5f5f7;color:#0b0b0c}
+  .ask-act .yes.bad{background:var(--red);color:#1c0a05}
+  .ask-act button:focus-visible{outline:2px solid #fff;outline-offset:2px}
   .rev-list{display:grid;gap:10px}
   .rev-it{background:var(--surface-2);border-radius:20px;padding:14px}
   .rev-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
@@ -1942,6 +1955,15 @@
   <div class="sheet" id="cfgSheet"></div>
 </div>
 
+<!-- ===== Pop-up de confirmação ===== -->
+<div class="backdrop" id="bdAsk">
+  <div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="askTitle" aria-describedby="askText">
+    <h3 id="askTitle"></h3>
+    <p id="askText"></p>
+    <div class="ask-act"><button type="button" id="askNo">Cancelar</button><button type="button" class="yes" id="askYes"></button></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <!-- ===== Login (só fora do Claude) ===== -->
@@ -2414,6 +2436,30 @@
   }
 
   function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2400); }
+  // Pop-up "Deseja mesmo excluir?". Resolve true (confirmou) ou false (cancelou, tocou fora ou Esc).
+  let askDone = null;
+  function ask({title, text = "", yes = "Excluir", bad = true}){
+    if (askDone) askDone(false);
+    const back = document.activeElement;
+    $("askTitle").textContent = title; $("askText").textContent = text;
+    $("askYes").textContent = yes; $("askYes").classList.toggle("bad", bad);
+    $("bdAsk").classList.add("open"); $("askNo").focus();
+    return new Promise(res => { askDone = ok => {
+      askDone = null; $("bdAsk").classList.remove("open");
+      if (back && back.isConnected) back.focus({preventScroll:true});
+      res(ok);
+    }; });
+  }
+  $("askYes").addEventListener("click", () => askDone && askDone(true));
+  $("askNo").addEventListener("click", () => askDone && askDone(false));
+  $("bdAsk").addEventListener("click", e => { if (e.target === $("bdAsk") && askDone) askDone(false); });
+  // Esc fecha só o pop-up, não a janela que está por baixo
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && askDone){ e.stopImmediatePropagation(); askDone(false); } }, true);
+  const quoted = t => t ? `“${t}”` : "";
+  const askTx = t => ask({title: "Deseja mesmo excluir?",
+    text: [[t.desc || t.cat, t.cents > 0 ? brl(t.cents) : ""].filter(Boolean).join(" · "),
+           instOf(t) > 1 ? `As ${instOf(t)} parcelas serão excluídas.` : ""].filter(Boolean).join(". ")});
+
   function setSync(state, txt){ $("syncDot").className = "dot " + (state||""); $("syncTxt").textContent = txt; }
 
   // ---------- Armazenamento ----------
@@ -3271,7 +3317,6 @@
     $("dDetail").replaceChildren(...det.flatMap((t,i) => i ? [h("br"), t] : [t]));
     const sb = $("dSettle");
     sb.hidden = tot === 0;
-    sb.dataset.confirm = "";
     sb.textContent = tot > 0 ? `Registrar que ${nm} te pagou ${brl(tot)}` : `Registrar que você pagou ${brl(-tot)}`;
 
     const mine = st.month.filter(i => i.who === "me").sort((a,b) => b.tx.date.localeCompare(a.tx.date));
@@ -3298,11 +3343,11 @@
     $("dSetSec").hidden = !st.settles.length;
     $("dSetList").replaceChildren(...st.settles.map(t => txRow({
       emoji: catIcon("out", SETTLE_CAT), title: t.type === "in" ? `${nm} te pagou` : `Você pagou a ${nmL}`,
-      meta: t.ext ? `${dayLabel(t.date)} · registrado por ${nameL()}` : `${dayLabel(t.date)} · toque 2x para excluir`, cents: t.cents, income: t.type === "in",
+      meta: t.ext ? `${dayLabel(t.date)} · registrado por ${nameL()}` : `${dayLabel(t.date)} · toque para excluir`, cents: t.cents, income: t.type === "in",
       status: {t:"Acertado", cls:"ok"},
       onClick: async (b, a) => {
         if (t.ext){ toast(`Registrado na conta de ${nameL()}`); return; }
-        if (!b.classList.contains("confirm")){ b.classList.add("confirm"); a.textContent = "Excluir?"; return; }
+        if (!await ask({title: "Deseja mesmo excluir?", text: `Acerto de ${brl(t.cents)} (${dayLabel(t.date)}). Esse valor volta a ficar em aberto na divisão.`})) return;
         try { await store.remove(t.id); render(); toast("Acerto excluído"); } catch { toast("Não foi possível excluir"); }
       }
     })));
@@ -3324,7 +3369,7 @@
     const b = $("dSettle");
     const mk = monthKey(view), tot = divisionState(mk).total;
     if (!tot) return;
-    if (!b.dataset.confirm){ b.dataset.confirm = "1"; b.textContent = "Toque de novo para confirmar"; return; }
+    if (!await ask({title: "Registrar o acerto?", text: tot > 0 ? `${name()} te pagou ${brl(tot)}.` : `Você pagou ${brl(-tot)} a ${nameL()}.`, yes: "Registrar", bad: false})) return;
     const tx = {
       id: uid(), type: tot > 0 ? "in" : "out", cents: Math.abs(tot), cat: SETTLE_CAT,
       desc: tot > 0 ? `Acerto com ${nameL()} (recebido)` : `Acerto com ${nameL()} (pago)`,
@@ -3497,8 +3542,7 @@
     $("fPct").value = tx && Number.isFinite(tx.pct) ? tx.pct : 50;
     fCat = tx ? tx.cat : null;
     $("fErr").textContent = ""; $("newCat").classList.remove("open"); $("newCatName").value="";
-    $("fDel").hidden = !tx; $("fDel").textContent = tx && instOf(tx) > 1 ? "Excluir compra" : "Excluir"; $("fDel").dataset.confirm = "";
-    if (reviewing) $("fDel").textContent = "Descartar";
+    $("fDel").hidden = !tx; $("fDel").textContent = tx && instOf(tx) > 1 ? "Excluir compra" : "Excluir";
     $("fSave").textContent = reviewing ? "Confirmar" : "Salvar";
     setType(partner ? "out" : (tx ? tx.type : "out"));
     if (fromDivision && fType === "in") setType("out");
@@ -3658,20 +3702,13 @@
   });
 
   $("fDel").addEventListener("click", async () => {
-    const b = $("fDel");
-    if (reviewing){
-      if (!b.dataset.confirm){ b.dataset.confirm = "1"; b.textContent = "Descartar mesmo?"; return; }
-      try { await discardReview(editing.id); closeForm(); }
-      catch { $("fErr").textContent = "Não foi possível descartar."; }
-      return;
-    }
-    if (!b.dataset.confirm){
-      b.dataset.confirm = "1";
-      b.textContent = instOf(editing) > 1 ? `Excluir as ${instOf(editing)} parcelas?` : "Confirmar?";
-      return;
-    }
-    try { await store.remove(editing.id); closeForm(); render(); toast("Lançamento excluído"); }
-    catch { $("fErr").textContent = "Não foi possível excluir."; }
+    const tx = editing, rev = reviewing;
+    if (!tx || !await askTx(tx)) return;
+    try {
+      if (rev) await discardReview(tx.id); else await store.remove(tx.id);
+      closeForm(); render();
+      if (!rev) toast("Lançamento excluído");
+    } catch (e){ console.error(e); $("fErr").textContent = "Não foi possível excluir. Tente de novo."; }
   });
 
   // ---------- Gastos para revisar (o atalho do iPhone grava em pending_expenses) ----------
@@ -3682,7 +3719,7 @@
     dropPending(ids);
     try { await store.removePending(ids); } catch (e){ console.error("fila de revisão", e); }
   }
-  async function discardReview(id){ await store.removePending([id]); dropPending([id]); toast("Gasto descartado"); }
+  async function discardReview(id){ await store.removePending([id]); dropPending([id]); toast("Gasto excluído"); }
   // Gasto da fila -> lançamento, só com os campos que o app usa
   function reviewTx(t){
     const card = profile.cards.find(c => c.id === t.cardId), n = card ? t.installments || 1 : 1;
@@ -3704,7 +3741,6 @@
     } catch (e){ console.error(e); $("revErr").textContent = "Não foi possível lançar. Tente de novo."; }
     finally { revBusy = false; renderReview(); }
   }
-  let revAsk = null;     // gasto com "Descartar" tocado uma vez
   function reviewItem(t){
     const ready = revReady(t), n = t.installments || 1, card = profile.cards.find(c => c.id === t.cardId);
     const act = (cls, text, fn) => h("button", {type:"button", class:cls, text, disabled: revBusy, onclick: fn});
@@ -3716,12 +3752,11 @@
         h("div", {class:"rev-amt num"}, t.cents > 0 ? brl(t.cents) : "R$ —", t.cents > 0 && n > 1 && h("small", {text:`${n}x de ${brl(splitCents(t.cents, n)[1])}`}))),
       !ready && h("div", {class:"rev-warn", text: t.obs || (t.cents > 0 ? "Confira as parcelas." : "O valor não veio. Toque em Editar para informar.")}),
       h("div", {class:"rev-act"},
-        act("no", revAsk === t.id ? "Descartar mesmo?" : "Descartar", async () => {
-          if (revAsk !== t.id){ revAsk = t.id; renderReview(); return; }
-          revAsk = null;
-          try { await discardReview(t.id); } catch { $("revErr").textContent = "Não foi possível descartar. Tente de novo."; renderReview(); }
+        act("no", "Excluir", async () => {
+          if (!await askTx(t)) return;
+          try { await discardReview(t.id); } catch { $("revErr").textContent = "Não foi possível excluir. Tente de novo."; }
         }),
-        act(ready ? "" : "go", "Editar", () => { revAsk = null; openForm(t, null, true); }),
+        act(ready ? "" : "go", "Editar", () => openForm(t, null, true)),
         ready && act("go", "Confirmar", () => confirmReview([t]))));
   }
   function renderReview(){
@@ -3737,7 +3772,7 @@
     $("revAll").disabled = revBusy;
     $("revAll").textContent = `Confirmar ${ok.length === n ? "todos" : "os prontos"} (${ok.length})`;
   }
-  const closeReview = () => { revAsk = null; $("bdRev").classList.remove("open"); };
+  const closeReview = () => { $("bdRev").classList.remove("open"); };
   $("revPop").addEventListener("click", () => { $("revErr").textContent = ""; $("bdRev").classList.add("open"); renderReview(); });
   $("revClose").addEventListener("click", closeReview);
   $("bdRev").addEventListener("click", e => { if (e.target === $("bdRev")) closeReview(); });
@@ -4517,7 +4552,7 @@
     objTermSel = !dl ? "0" : "d"; $("objDate").value = dl || "";
     $("objDate").min = monthKey(new Date());
     $("objSave").textContent = objEdit ? "Salvar" : "Criar objetivo";
-    $("objDel").hidden = !objEdit; $("objDel").textContent = "Excluir objetivo"; $("objDel").dataset.sure = "";
+    $("objDel").hidden = !objEdit;
     $("objErr").textContent = "";
     paintObjCalc();
     $("bdObj").classList.add("open");
@@ -4546,9 +4581,9 @@
     if (await saveProfile({...profile, objectives})){ toast(objEdit ? "Objetivo atualizado" : "Objetivo criado"); closeObj(); render(); }
   });
   $("objDel").addEventListener("click", async () => {
-    const b = $("objDel");
-    if (!b.dataset.sure){ b.dataset.sure = "1"; b.textContent = "Toque de novo para excluir"; return; }
-    if (await saveProfile({...profile, objectives: profile.objectives.filter(o => o.id !== objEdit.id)})){ toast("Objetivo excluído"); closeObj(); render(); }
+    const o = objEdit;
+    if (!o || !await ask({title: "Deseja mesmo excluir?", text: `O objetivo ${quoted(o.name)} e o que você registrou nele serão apagados.`})) return;
+    if (await saveProfile({...profile, objectives: profile.objectives.filter(x => x.id !== o.id)})){ toast("Objetivo excluído"); closeObj(); render(); }
   });
   $("objClose").addEventListener("click", closeObj);
   $("bdObj").addEventListener("click", e => { if (e.target === $("bdObj")) closeObj(); });
@@ -4952,12 +4987,15 @@
     h("h3", {text:title})];
   const field = (label, input) => [h("label", {text:label}), input];
   const errBox = () => h("div", {class:"err"});
-  // botão que pede um segundo toque para confirmar
-  function confirmBtn(text, confirmText, action, cls = "btn danger"){
-    const b = h("button", {type:"button", class:cls, text});
-    b.addEventListener("click", () => { if (!b.dataset.c){ b.dataset.c = "1"; b.textContent = confirmText; return; } action(); });
-    return b;
+  // botão que abre o pop-up antes de agir. `q` = opções do ask(), ou função que as devolve
+  // (se devolver null, age direto: a própria ação mostra o que está faltando)
+  function confirmBtn(text, q, action, cls = "btn danger"){
+    return h("button", {type:"button", class:cls, text, onclick: async () => {
+      const o = typeof q === "function" ? q() : q;
+      if (!o || await ask(o)) await action();
+    }});
   }
+  const DEL = "Deseja mesmo excluir?";
   // atualiza lançamentos em série (uma escrita por vez)
   async function updateTxs(list, change){
     list = list.filter(t => !t.virtual && !t.ext);
@@ -5010,7 +5048,7 @@
         store && store.mode === "supabase" && setRow("users", "Compartilhamento", me ? me.email : "", () => go("acct")),
         setRow("box", "Backup dos dados", store && store.mode === "supabase" ? "Importar" : "Copiar", () => go("backup"))),
       store && store.mode === "supabase" && h("div", {class:"logout-row"},
-        confirmBtn("Sair da conta", "Toque de novo para sair", async () => { await supa.auth.signOut(); location.reload(); }, "btn logout-btn")),
+        confirmBtn("Sair da conta", {title: "Deseja mesmo sair?", text: "Para voltar, você vai precisar do e-mail e da senha.", yes: "Sair"}, async () => { await supa.auth.signOut(); location.reload(); }, "btn logout-btn")),
       h("div", {class:"actions"}, h("button", {type:"button", class:"btn ghost", text:"Fechar", onclick: closeCfg}))
     ];
   }
@@ -5114,7 +5152,7 @@
       catsBox,
       err,
       h("div", {class:"actions"},
-        !isNew && confirmBtn("Excluir", "Confirmar?", del),
+        !isNew && confirmBtn("Excluir", {title: DEL, text: `A meta ${quoted(g.name)} será apagada. Seus lançamentos continuam.`}, del),
         h("button", {type:"button", class:"btn primary", text:"Salvar", onclick: save}))
     ];
   }
@@ -5164,7 +5202,7 @@
       !isNew && h("div", {class:"hint", text: used ? `${plural(used, "lançamento", "lançamentos")} neste cartão.` : "Nenhum lançamento neste cartão."}),
       err,
       h("div", {class:"actions"},
-        !isNew && confirmBtn("Excluir", "Confirmar?", del),
+        !isNew && confirmBtn("Excluir", () => used ? null : {title: DEL, text: `O cartão ${quoted(c.name)} será apagado.`}, del),
         h("button", {type:"button", class:"btn primary", text:"Salvar", onclick: save}))
     ];
   }
@@ -5267,7 +5305,7 @@
       !isNew && !locked && used > 0 && h("div", {class:"hint", text:`${plural(used, "lançamento usa", "lançamentos usam")} esta categoria. Mudando o nome, eles acompanham.`}),
       err,
       h("div", {class:"actions"},
-        !isNew && !locked && confirmBtn("Excluir", used ? `Excluir e mover ${used} p/ Outros?` : "Confirmar?", del),
+        !isNew && !locked && confirmBtn("Excluir", {title: DEL, text: `A categoria ${quoted(c.name)} será apagada.` + (used ? ` ${plural(used, "lançamento passa", "lançamentos passam")} para “Outros”.` : "")}, del),
         h("button", {type:"button", class:"btn primary", text:"Salvar", onclick: save}))
     ];
   }
@@ -5467,7 +5505,7 @@
       !isNew && used > 0 && others.length && [h("label", {text:"Ao excluir, mover para"}), moveSel],
       err,
       h("div", {class:"actions"},
-        !isNew && list.length > 1 && confirmBtn("Excluir", "Confirmar?", del),
+        !isNew && list.length > 1 && confirmBtn("Excluir", () => ({title: DEL, text: `A forma de pagamento ${quoted(old)} será apagada.` + (used ? ` O que usa ela passa para ${quoted(moveSel.value || others[0])}.` : "")}), del),
         h("button", {type:"button", class:"btn primary", text:"Salvar", onclick: save}))
     ];
   }
@@ -5556,7 +5594,7 @@
       h("div", {class:"hint", text: planned && !pay ? `Valor previsto: ${brl(planned)}. Ajuste se a conta deste mês veio diferente.` : ""}),
       err,
       h("div", {class:"actions"},
-        pay && confirmBtn("Desmarcar", "Confirmar?", unmark),
+        pay && confirmBtn("Desmarcar", {title: "Desmarcar o pagamento?", text: `${quoted(f.desc)} volta a ficar pendente em ${keyLabel(k)}.`, yes: "Desmarcar"}, unmark),
         h("button", {type:"button", class:"btn primary", text: pay ? "Salvar" : "Marcar como pago", onclick: markPaid})),
       h("div", {style:"text-align:center;margin-top:10px"},
         h("button", {type:"button", class:"link-btn", style:"color:var(--muted)", text:"Editar conta", onclick: () => go("fix:" + id)}))
@@ -5675,9 +5713,9 @@
       !f.end && last && last < cur && h("div", {class:"hint", text:`Concluída: a última vez foi em ${keyLabel(last)}.`}),
       err,
       h("div", {class:"actions"},
-        !isNew && confirmBtn("Encerrar", "Confirmar?", end),
+        !isNew && confirmBtn("Encerrar", () => readFrom() ? {title: "Deseja mesmo encerrar?", text: `${quoted(f.desc)} deixa de ser lançada a partir de ${keyLabel(readFrom())}. Os meses anteriores continuam.`, yes: "Encerrar"} : null, end),
         h("button", {type:"button", class:"btn primary", text:"Salvar", onclick: save})),
-      !isNew && h("div", {style:"text-align:center;margin-top:10px"}, confirmBtn("Excluir de todos os meses", "Toque de novo para excluir tudo", remove, "link-btn"))
+      !isNew && h("div", {style:"text-align:center;margin-top:10px"}, confirmBtn("Excluir de todos os meses", {title: DEL, text: `${quoted(f.desc)} será apagada de todos os meses, inclusive os que já passaram.`, yes: "Excluir tudo"}, remove, "link-btn"))
     ];
   }
 
@@ -5754,9 +5792,9 @@
       r.end && h("div", {class:"hint", text:`Encerrada após ${keyLabel(r.end)}. Salvar reativa a partir do mês escolhido.`}),
       err,
       h("div", {class:"actions"},
-        !isNew && confirmBtn("Encerrar", "Confirmar?", end),
+        !isNew && confirmBtn("Encerrar", () => readFrom() ? {title: "Deseja mesmo encerrar?", text: `${quoted(r.desc)} deixa de ser lançada a partir de ${keyLabel(readFrom())}. Os meses anteriores continuam.`, yes: "Encerrar"} : null, end),
         h("button", {type:"button", class:"btn primary", text:"Salvar", onclick: save})),
-      !isNew && h("div", {style:"text-align:center;margin-top:10px"}, confirmBtn("Excluir de todos os meses", "Toque de novo para excluir tudo", remove, "link-btn"))
+      !isNew && h("div", {style:"text-align:center;margin-top:10px"}, confirmBtn("Excluir de todos os meses", {title: DEL, text: `${quoted(r.desc)} será apagada de todos os meses, inclusive os que já passaram.`, yes: "Excluir tudo"}, remove, "link-btn"))
     ];
   }
 
