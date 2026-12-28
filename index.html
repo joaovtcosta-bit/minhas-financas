@@ -4443,7 +4443,8 @@
     const dPct = before ? Math.round((selV - before) / before * 100) : 0;
     const [sy, sm] = (sel ? sel.k : mk).split("-").map(Number);
     const selName = new Date(sy, sm - 1, 1).toLocaleDateString("pt-BR", {month:"long"}) + (sy !== new Date().getFullYear() ? ` de ${sy}` : "");
-    // gráfico dos próximos 6 meses
+    // as linhas embaixo seguem o mês tocado no gráfico (parcela n/N e "restam" contados a partir dele)
+    const L = comSel && sel ? commitments(sel.k) : c;
     const svg = svgEl("svg", {viewBox:"0 0 340 150", class:"com-chart", role:"img", "aria-label":"Compromissos dos próximos 6 meses"});
     if (c.count){
       const vals = c.series.map(s => s.v), {d, pts} = sparkPath(vals, 340, 122, 14);
@@ -4486,12 +4487,13 @@
         h("div", {class:"eyebrow", text: comSel ? `Em ${selName}` : `Em ${selName} · toque num mês do gráfico`}),
         h("div", {class:"com-big"}, h("span", {class:"num", text: brl(selV)}),
           dPct ? h("span", {class:"trend " + (dPct > 0 ? "up" : "down"), text:`${dPct > 0 ? "↑" : "↓"} ${Math.abs(dPct)}%`}) : null),
-        h("div", {class:"caption", text: comSel ? `comprometido · ${dPct ? `vs ${monAbbr(c.series[comSel - 1].k)}` : "igual ao mês anterior"}` : c.mine !== c.total ? `por mês · sua parte ${brl(c.mine)}` : "por mês"}),
+        h("div", {class:"caption", text: [comSel ? (dPct ? `vs ${monAbbr(c.series[comSel - 1].k)}` : "igual ao mês anterior") : "por mês",
+          L.mine !== L.total ? `sua parte ${brl(L.mine)}` : "", `${plural(L.count, "compromisso", "compromissos")}`].filter(Boolean).join(" · ")}),
         svg),
-      ...(c.count ? [] : [h("div", {class:"empty", text:"Nada comprometido neste mês: sem contas fixas, assinaturas ou parcelas."})]),
-      ...group("Contas e assinaturas", c.subs, `${brl(sum(c.subs))} por mês · ${brl(sum(c.subs) * 12)} por ano`),
-      ...group("Financiamentos e contas com prazo", c.fins, `${brl(sum(c.fins))} por mês`),
-      ...group("Parcelamentos de cartão", c.inst, `${brl(sum(c.inst))} por mês`));
+      ...(L.count ? [] : [h("div", {class:"empty", text:`Nada comprometido em ${selName}: sem contas fixas, assinaturas ou parcelas.`})]),
+      ...group("Contas e assinaturas", L.subs, `${brl(sum(L.subs))} por mês · ${brl(sum(L.subs) * 12)} por ano`),
+      ...group("Financiamentos e contas com prazo", L.fins, `${brl(sum(L.fins))} em ${monAbbr(sel ? sel.k : mk)}`),
+      ...group("Parcelamentos de cartão", L.inst, `${brl(sum(L.inst))} em ${monAbbr(sel ? sel.k : mk)}`));
   }
   $("comCard").addEventListener("click", openCom);
   $("comClose").addEventListener("click", closeCom);
