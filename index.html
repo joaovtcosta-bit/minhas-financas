@@ -404,22 +404,12 @@
   /* Computador (≥ 960px): menu lateral, colunas e janelas centralizadas */
   @media (min-width:960px){
     html,body{font-size:var(--fs-2)}
-    .wrap{max-width:1240px;padding:28px 36px 48px 284px}
+    .wrap{max-width:1120px;padding:28px 36px 132px}
     header{margin:0 0 22px}
     h1{font-size:var(--fs-4)}
     .overline{font-size:var(--fs-1)}
     .pill-btn{height:40px;padding:0 16px;font-size:var(--fs-1)}
     .round-btn{width:44px;height:44px}
-
-    /* barra de abas vira menu lateral flutuante */
-    .tabbar{left:20px;top:20px;bottom:20px;transform:none;width:228px;border-radius:28px;padding:84px 12px 14px;
-      display:flex;flex-direction:column;gap:4px;justify-content:flex-start}
-    .tabbar::before{content:none;position:absolute;top:26px;left:22px;font-weight:750;font-size:var(--fs-2);letter-spacing:-.01em;color:var(--text)}
-    .tabbar button{flex-direction:row;justify-content:flex-start;gap:12px;padding:12px 16px;font-size:var(--fs-2);border-radius:16px}
-    .tabbar button svg{width:21px;height:21px}
-    .tabbar button:not(.on):hover{background:rgba(255,255,255,.06);color:var(--text)}
-    .tabbar #cfgBtn{margin-top:auto}
-    .tabbar .kbd-hint{display:block}
 
     /* grades */
     .grid-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;align-items:stretch;margin-bottom:6px}
@@ -461,9 +451,9 @@
     .backdrop{align-items:center}
     .sheet{max-width:520px;border-radius:28px;border-bottom:1px solid var(--line);max-height:88vh;animation:pop .18s ease-out}
     @keyframes pop{from{transform:scale(.97);opacity:.4}to{transform:none;opacity:1}}
-    .toast{bottom:32px;left:calc(50% + 124px)}
+    .toast{bottom:104px}
   }
-  @media (min-width:1400px){ .wrap{max-width:1320px} }
+  @media (min-width:1400px){ .wrap{max-width:1240px} }
   .kbd-hint{display:none;margin:10px 16px 0;font-size:var(--fs-1);color:var(--muted2);line-height:1.5}
   .kbd-hint kbd{font:inherit;font-size:var(--fs-1);background:#3a3a3c;color:#c7c7cc;border-radius:5px;padding:1px 6px}
 
@@ -595,11 +585,6 @@
   @media (min-width:960px){
     .greet-sub{font-size:var(--fs-2)}
     .stack{height:236px} .ccard{height:208px}
-    .side-safe{display:block;margin:auto 6px 10px;padding:14px;border-radius:18px;background:color-mix(in srgb, var(--accent) 10%, transparent);border:1px solid color-mix(in srgb, var(--accent) 22%, transparent)}
-    .side-safe[hidden]{display:none}
-    .side-safe .safe-val{font-size:var(--fs-3);margin:2px 0}
-    .tabbar #cfgBtn{margin-top:0}
-    .tabbar .side-safe[hidden] + #cfgBtn{margin-top:auto}
     #tabResumo .grid-top{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
     #tabResumo .hero{display:flex;flex-direction:column;justify-content:space-between}
     .col-main>.io-card{margin-top:16px}
@@ -883,15 +868,6 @@
   .look-sw svg{width:20px;height:20px}
 
   @media (min-width:960px){
-    .brand{display:flex;align-items:center;gap:10px;position:absolute;top:22px;left:20px;right:20px}
-    .brand-mark{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
-      background:linear-gradient(180deg,var(--accent-2),var(--accent));color:var(--accent-ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
-    .brand-mark svg{width:19px;height:19px}
-    .brand b{display:block;font-size:var(--fs-2);font-weight:650;letter-spacing:-.01em}
-    .brand small{display:block;font-size:var(--fs-1);color:var(--muted)}
-    .tabbar{padding-top:86px}
-    .tabbar button{border-radius:14px}
-    .tabbar button:not(.on):hover{background:rgba(255,255,255,.05)}
     h1{font-size:var(--fs-4)}
   }
 
@@ -938,8 +914,7 @@
     background:linear-gradient(to bottom, rgba(10,11,11,0), rgba(10,11,11,.88) 42%, #0a0b0b 72%);
     -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
     -webkit-mask-image:linear-gradient(to bottom, transparent, #000 38%);mask-image:linear-gradient(to bottom, transparent, #000 38%)}
-  @media (max-width:959px){ .wrap{padding-bottom:calc(132px + env(safe-area-inset-bottom,0px))} }
-  @media (min-width:960px){ .bottom-shade{display:none} }
+  .wrap{padding-bottom:calc(132px + env(safe-area-inset-bottom,0px))}
   .pw-wrap{position:relative}
   .logout-row{margin-top:12px}
   .login-keep{margin:12px 0 0}
@@ -1131,12 +1106,6 @@
   .kbd-hint kbd{background:var(--g2);color:var(--muted);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:0 5px;font-size:var(--fs-1)}
   .brand-mark{background:color-mix(in srgb, var(--accent) 16%, transparent) !important;color:var(--accent) !important;
     box-shadow:inset 0 0 0 1px var(--accent-line),0 0 16px -4px var(--accent-glow) !important}
-  @media (min-width:960px){
-    .tabbar{border-radius:26px}
-    .tabbar #cfgBtn{margin-top:auto}
-    .tabbar button{border-radius:14px}
-    .tabbar button:not(.on):hover{background:var(--g1)}
-  }
 
   /* ---------- card de saldo ---------- */
   .hero .big{font-size:var(--fs-4);white-space:nowrap}
@@ -1469,8 +1438,8 @@
   @media (min-width:960px){
     .rev-pop{left:auto;right:32px;bottom:32px;transform:none;animation:none}
     .rev-pop:active:not(:disabled){transform:scale(.98)}
-    body.has-rev .toast{bottom:32px}
-    body.has-rev .wrap{padding-bottom:110px}
+    body.has-rev .toast{bottom:104px}
+    body.has-rev .wrap{padding-bottom:132px}
   }
 
   /* ===== Polish (v17): hierarquia única, gráficos legíveis, menos ruído ===== */
@@ -1661,6 +1630,20 @@
     #cardsSec:has(.inv-items) #stackInfo{display:contents}
     #cardsSec #stackInfo .inv-items{grid-column:2;grid-row:1/span 6;margin:0;align-content:start;height:0;min-height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}
   }
+
+  /* ---------- menu inferior (todas as telas) ---------- */
+  body::before{inset:0} /* nada fixo pode passar da borda: no iPhone isso desloca o menu ao rolar */
+  html{overscroll-behavior-y:none}
+  .tabbar{transform:translate(-50%,calc(var(--nav-fix,0px) * -1));transition:opacity .28s var(--ease)}
+  .tabbar>button{transition:opacity .28s var(--ease),filter .28s var(--ease),background .2s,color .2s}
+  .bottom-shade{transition:opacity .28s var(--ease)}
+  body.nav-dim .tabbar{opacity:.4}
+  body.nav-dim .tabbar>button{filter:blur(3px);opacity:.55}
+  body.nav-dim .bottom-shade{opacity:.35}
+  .tabbar:has(:focus-visible){opacity:1 !important} .tabbar:has(:focus-visible)>button{filter:none !important;opacity:1 !important}
+  @media (hover:hover){ .tabbar:hover{opacity:1 !important} .tabbar:hover>button{filter:none !important;opacity:1 !important} }
+  .tabbar button:not(.on):hover{background:rgba(255,255,255,.06)}
+  @media (hover:none){ .tabbar button:not(.on):hover{background:transparent} }
 </style>
 </head>
 <body>
@@ -1672,12 +1655,12 @@
       <div class="greet-sub" id="greetSub" hidden></div>
     </div>
     <div class="head-actions">
-      <button type="button" class="pill-btn" id="monthBtn" aria-label="Escolher mês">
+      <button type="button" class="pill-btn" id="monthBtn" aria-label="Escolher mês" title="Escolher mês (← → trocam)">
         <span id="monthLbl">NOV</span>
         <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l4 4 4-4"/></svg>
       </button>
       <button type="button" class="round-btn mic-btn" id="micBtn" aria-label="Ditar lançamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button>
-      <button type="button" class="round-btn" id="addBtn" aria-label="Novo lançamento">
+      <button type="button" class="round-btn" id="addBtn" aria-label="Novo lançamento" title="Novo lançamento (N)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>
       </button>
     </div>
@@ -1897,7 +1880,6 @@
 <!-- ===== Barra inferior ===== -->
 <div class="bottom-shade" aria-hidden="true"></div>
 <nav class="tabbar" id="tabs">
-  <div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9l8-5 8 5v10"/><path d="M9 19v-5.5h6V19"/><path d="M4 19h16"/></svg></span><div><b>Minhas Finanças</b><small>Controle pessoal</small></div></div>
   <button type="button" data-tab="resumo" class="on">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 10.5 12 3.5l8.5 7V20a.5.5 0 0 1-.5.5h-5v-6h-6v6H4a.5.5 0 0 1-.5-.5z"/></svg>
     <span>Resumo</span></button>
@@ -1915,7 +1897,6 @@
   <button type="button" id="cfgBtn">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     <span>Config</span></button>
-  <div class="kbd-hint"><kbd>←</kbd> <kbd>→</kbd> trocam o mês · <kbd>N</kbd> novo lançamento</div>
 </nav>
 
 <!-- ===== Seletor de mês ===== -->
@@ -3190,6 +3171,30 @@
     }
     for (const e of divAdjust(mk, items).ev){ days[e.day].net += e.v; days[e.day].ev.push({kind: e.v > 0 ? "pay" : "out", label: e.label, v: e.v}); }
     return {dim, days};
+  }
+  // Menu inferior: ao rolar para baixo fica borrado e transparente, sem sair do lugar; volta ao parar, ao subir ou ao tocar
+  {
+    const bar = $("tabs"), vv = window.visualViewport;
+    let last = window.scrollY, idle = 0, fix = 0;
+    const clear = () => { clearTimeout(idle); document.body.classList.remove("nav-dim"); };
+    // garante o menu dentro da área visível, mesmo que o navegador desloque os elementos fixos
+    const pin = () => {
+      const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "");
+      const over = vv && !typing ? bar.getBoundingClientRect().bottom + fix + 8 - (vv.offsetTop + vv.height) : 0;
+      const next = over > 1 && over < 160 ? Math.round(over) : 0;
+      if (next !== fix){ fix = next; bar.style.setProperty("--nav-fix", fix + "px"); }
+    };
+    addEventListener("scroll", () => {
+      const y = window.scrollY, max = document.documentElement.scrollHeight - innerHeight, d = y - last;
+      pin();
+      if (Math.abs(d) < 4) return;
+      last = y;
+      if (d < 0 || y <= 8 || y >= max - 8) return clear();
+      document.body.classList.add("nav-dim");
+      clearTimeout(idle); idle = setTimeout(clear, 650);
+    }, {passive:true});
+    bar.addEventListener("pointerdown", clear);
+    if (vv){ vv.addEventListener("resize", pin); vv.addEventListener("scroll", pin); }
   }
   // 1 unidade do desenho = 1 px na tela; redesenha quando a largura muda
   const chartBox = svg => {
