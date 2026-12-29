@@ -1472,6 +1472,23 @@
     body.has-rev .toast{bottom:32px}
     body.has-rev .wrap{padding-bottom:110px}
   }
+
+  /* ===== Polish (v17): hierarquia única, gráficos legíveis, menos ruído ===== */
+  .t,.chart-head .t,.sc-head .t{font-size:16px!important;font-weight:650!important;color:var(--text)!important;letter-spacing:-.012em}
+  .caption{font-size:12.5px;line-height:1.4}
+  .chart-head{align-items:flex-start;gap:12px;margin-bottom:10px}
+  .ksub{font-size:12px;line-height:1.4}
+  .trend.soft{background:rgba(255,255,255,.07)!important;color:#d1d1d6!important;border:1px solid rgba(255,255,255,.08)}
+  .trend.soft.neg{color:var(--red)!important;background:color-mix(in srgb, var(--red) 10%, transparent)!important}
+  .recv-tag{background:transparent!important;border:1px solid color-mix(in srgb, var(--green) 35%, transparent)!important;color:var(--green)!important}
+  .tag.fixed{background:rgba(255,255,255,.07)!important;color:#c7c7cc!important}
+  .bc-row.zero{opacity:.42}
+  .bc-row.zero:hover,.bc-row.zero.open{opacity:.8}
+  .hm-col{overflow:visible;text-align:left;font-size:11px}
+  @media (max-width:720px){
+    .t,.chart-head .t,.sc-head .t{font-size:15.5px!important}
+    .sec-head h2{font-size:20px}
+  }
 </style>
 </head>
 <body>
@@ -3046,9 +3063,9 @@
     // eixo: só a linha do zero; os valores ficam discretos à esquerda
     for (let v = bot; v <= top + 1; v += step){
       if (v === 0) svg.append(svgEl("line", {x1:X0, x2:X1, y1:y(0), y2:y(0), stroke:"rgba(255,255,255,.14)", "stroke-width":1}));
-      svg.append(svgEl("text", {x:X0 - 14, y:y(v) + 6, "text-anchor":"end", "font-size":16, fill:"#626770"}, compactBRL(v)));
+      svg.append(svgEl("text", {x:X0 - 14, y:y(v) + 6, "text-anchor":"end", "font-size":19, fill:"#7c818a"}, compactBRL(v)));
     }
-    for (const d of [1, 10, 20, dim]) svg.append(svgEl("text", {x:x(d), y:244, "text-anchor":"middle", "font-size":16, fill:"#626770"}, `dia ${d}`));
+    for (const d of [1, 10, 20, dim]) svg.append(svgEl("text", {x:x(d), y:244, "text-anchor":"middle", "font-size":19, fill:"#7c818a"}, `dia ${d}`));
     // curva suave sem ultrapassar os pontos (cúbica monotônica, Fritsch–Carlson)
     const path = (a, b) => {
       const P = []; for (let d = a; d <= b; d++) P.push([x(d), y(cum[d])]);
@@ -3073,14 +3090,14 @@
     if (today >= 1){
       const p = path(1, today);
       svg.append(svgEl("path", {d: p + `L${x(today)},${base}L${x(1)},${base}Z`, fill:`url(#${gid})`}));
-      svg.append(svgEl("path", {d:p, fill:"none", stroke:"#f4f5f7", "stroke-width":2.6, "stroke-linejoin":"round", "stroke-linecap":"round"}));
+      svg.append(svgEl("path", {d:p, fill:"none", stroke:"#f4f5f7", "stroke-width":3.4, "stroke-linejoin":"round", "stroke-linecap":"round"}));
     }
     if (today < dim) svg.append(svgEl("path", {d: path(Math.max(1, today), dim), fill:"none", stroke:"#f4f5f7", "stroke-opacity":.45, "stroke-width":2.2, "stroke-linecap":"round", "stroke-dasharray":"0.1 7"}));
     // marcadores: recebimentos (verde) e faturas (âmbar), pequenos
     for (let d = 1; d <= dim; d++){
       const kinds = new Set(days[d].ev.map(e => e.kind));
-      if (kinds.has("pay")) svg.append(svgEl("circle", {cx:x(d), cy:y(cum[d]) - 13, r:4.5, fill:"#34c48d", stroke:"#121418", "stroke-width":2.5}));
-      if (kinds.has("bill")) svg.append(svgEl("circle", {cx:x(d), cy:y(cum[d]) + 13, r:4.5, fill:"#f2b45a", stroke:"#121418", "stroke-width":2.5}));
+      if (kinds.has("pay")) svg.append(svgEl("circle", {cx:x(d), cy:y(cum[d]) - 15, r:6, fill:"#34c48d", stroke:"#161618", "stroke-width":3}));
+      if (kinds.has("bill")) svg.append(svgEl("circle", {cx:x(d), cy:y(cum[d]) + 15, r:6, fill:"#f2b45a", stroke:"#161618", "stroke-width":3}));
     }
     if (mk === nowK){
       const tx = x(today), ty = y(cum[today]);
@@ -3094,7 +3111,7 @@
     $("balSub").textContent = today === dim ? `Fechou em ${brl(cum[dim])}` : `Previsão para o fim do mês: ${brl(cum[dim])}`;
     const be = $("balEnd");
     be.hidden = today === 0 && cum[dim] === 0;
-    be.className = "trend " + (cum[dim] >= 0 ? "down" : "up");
+    be.className = "trend soft" + (cum[dim] >= 0 ? "" : " neg");
     be.textContent = today >= 1 && today < dim ? `hoje ${compactBRL(cum[today])}` : (cum[dim] >= 0 ? "no azul" : "no vermelho");
 
     const guide = svgEl("line", {y1:Y0, y2:Y1, stroke:"rgba(255,255,255,.35)", "stroke-width":1.5, visibility:"hidden"});
@@ -3144,7 +3161,7 @@
     svg.append(defs);
     for (let v = 0; v <= top + 1; v += step){
       svg.append(svgEl("line", {x1:X0, x2:X1, y1:y(v), y2:y(v), stroke: v === 0 ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.035)"}));
-      svg.append(svgEl("text", {x:X0 - 14, y:y(v) + 6, "text-anchor":"end", "font-size":16, fill:"#626770"}, compactBRL(v)));
+      svg.append(svgEl("text", {x:X0 - 14, y:y(v) + 6, "text-anchor":"end", "font-size":19, fill:"#7c818a"}, compactBRL(v)));
     }
     const bar = (cx, v, color, dim_) => {
       const hh = Math.max(v > 0 ? 3 : 0, Y1 - y(v));
@@ -3159,7 +3176,7 @@
       if (tracks) for (const tx of [gx - bw - 1, gx + 1]) g.append(svgEl("rect", {x:tx, y:Y0, width:bw, height:Y1 - Y0, rx:Math.min(8, bw/2), fill:"rgba(255,255,255,.04)", stroke:"rgba(255,255,255,.05)"}));
       g.append(bar(gx - bw - 1, vals[i].inC, C_IN, !cur), bar(gx + 1, vals[i].outC, C_OUT, !cur));
       if (n <= 6 || i % 2 === (n - 1) % 2)
-        g.append(svgEl("text", {x:gx, y:226, "text-anchor":"middle", "font-size":16, "font-weight": cur ? 650 : 450, fill: cur ? "#f4f5f7" : "#626770"}, monAbbr(k)));
+        g.append(svgEl("text", {x:gx, y:226, "text-anchor":"middle", "font-size":19, "font-weight": cur ? 650 : 450, fill: cur ? "#f4f5f7" : "#7c818a"}, monAbbr(k)));
       const hit = svgEl("rect", {x:X0 + i*gw, y:0, width:gw, height:232, fill:"transparent"});
       g.append(hit); svg.append(g); groups.push({hit, gx, i});
     });
@@ -4251,12 +4268,12 @@
     const x = i => X0 + i / Math.max(1, series.length - 1) * (X1 - X0), y = v => Y1 - (v - bot) / (top - bot) * (Y1 - Y0);
     for (let v = bot; v <= top + 1; v += step){
       svg.append(svgEl("line", {x1:X0, x2:X1, y1:y(v), y2:y(v), stroke: v === 0 ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.06)", "stroke-dasharray": v === 0 ? "" : "4 6"}));
-      svg.append(svgEl("text", {x:X0 - 14, y:y(v) + 6, "text-anchor":"end", "font-size":16, fill:"#626770"}, compactBRL(v)));
+      svg.append(svgEl("text", {x:X0 - 14, y:y(v) + 6, "text-anchor":"end", "font-size":19, fill:"#7c818a"}, compactBRL(v)));
     }
     const ticks = 5;
     for (let t = 0; t < ticks; t++){
       const i = Math.round(t / (ticks - 1) * (series.length - 1));
-      svg.append(svgEl("text", {x:x(i), y:250, "text-anchor":"middle", "font-size":16, fill:"#626770"}, shortDate(series[i].d)));
+      svg.append(svgEl("text", {x:x(i), y:250, "text-anchor":"middle", "font-size":19, fill:"#7c818a"}, shortDate(series[i].d)));
     }
     // linha suave em degraus (step-after) com área
     let p = `M${x(0)},${y(series[0].v)}`;
@@ -4688,7 +4705,7 @@
       const v = Math.max(0, cc[n]||0), pv = Math.max(0, pc[n]||0), dd = pctTxt(v, pv);
       const open = bcOpen === n;
       const toggle = () => { bcOpen = open ? null : n; render(); };
-      const row = h("div", {class:"bc-row bc-click" + (open ? " open" : ""), role:"button", tabindex:0, "aria-expanded": String(open),
+      const row = h("div", {class:"bc-row bc-click" + (open ? " open" : "") + (v === 0 ? " zero" : ""), role:"button", tabindex:0, "aria-expanded": String(open),
           title:`${n}: ${brl(v)} · antes: ${brl(pv)} · toque para ver os gastos`, onclick: toggle,
           onkeydown: e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); toggle(); } }},
         h("span", {class:"bc-nm"}, h("span", {class:"bc-em"}, catIcon("out", n)), h("span", {class:"bc-txt", text:n})),
@@ -4743,7 +4760,7 @@
       const varUp = curAll.filter(i => !isFix(i.tx) && i.day <= today).reduce((s,i) => s + i.cents, 0);
       const perDay = today > 0 ? varUp / today : 0;
       $("aProj").textContent = today > 0 ? brl(Math.round(perDay * dim) + fixT) : "—";
-      $("aProjSub").textContent = `${brl(Math.round(perDay))}/dia × ${dim} dias${fixT ? ` + fixas ${brl(fixT)}` : ""} · ${mon(pk)}: ${brl(prevTotal)}`;
+      $("aProjSub").textContent = `${brl(Math.round(perDay))}/dia${fixT ? ` + ${brl(fixT)} fixas` : ""}`;
       $("aProj").title = `Gasto do dia a dia até hoje (${brl(varUp)}) ÷ ${today} dias × ${dim} dias, mais as contas fixas do mês (${brl(fixT)})`;
     } else {
       let bestD = 0;
@@ -4814,7 +4831,9 @@
     const grid = $("heat"), tip = $("heatTip");
     const WD = ["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
     const cells = [h("span")];
-    for (let w = 0; w < 12; w++){ const d = new Date(start); d.setDate(start.getDate() + 7*w); cells.push(h("span", {class:"hm-col", text: shortDate(d)})); }
+    for (let w = 0; w < 12; w++){ const d = new Date(start); d.setDate(start.getDate() + 7*w); const prevW = new Date(d); prevW.setDate(d.getDate() - 7);
+      const lbl = (w === 0 || prevW.getMonth() !== d.getMonth()) ? d.toLocaleDateString("pt-BR", {month:"short"}).replace(".", "") : "";
+      cells.push(h("span", {class:"hm-col", text: lbl, title: shortDate(d)})); }
     const wkSum = Array(7).fill(0), wkCnt = Array(7).fill(0);
     for (let r = 0; r < 7; r++){
       cells.push(h("span", {class:"hm-row", text:WD[r]}));
@@ -4912,9 +4931,9 @@
     // grade recessiva + eixo
     for (let v = 0; v <= top + 1; v += step){
       svg.append(el("line", {x1:X0, x2:X1, y1:yy(v), y2:yy(v), stroke: v === 0 ? "#48484a" : "rgba(255,255,255,.07)", "stroke-width": v === 0 ? 1.5 : 1}));
-      svg.append(el("text", {x:X0 - 14, y:yy(v) + 6, "text-anchor":"end", "font-size":17, fill:"#626770"}, compact(v)));
+      svg.append(el("text", {x:X0 - 14, y:yy(v) + 6, "text-anchor":"end", "font-size":19, fill:"#7c818a"}, compact(v)));
     }
-    for (const d of [1, 10, 20, 30]) svg.append(el("text", {x:x(d), y:272, "text-anchor":"middle", "font-size":17, fill:"#626770"}, `dia ${d}`));
+    for (const d of [1, 10, 20, 30]) svg.append(el("text", {x:x(d), y:272, "text-anchor":"middle", "font-size":19, fill:"#7c818a"}, `dia ${d}`));
     const path = (cum, last) => { let s = ""; for (let d = 1; d <= last; d++) s += `${d === 1 ? "M" : "L"}${x(d).toFixed(1)},${yy(cum[d]).toFixed(1)}`; return s; };
     svg.append(el("path", {d: path(P.cum, pdim), fill:"none", stroke:"#3987e5", "stroke-width":3, "stroke-dasharray":"8 7", "stroke-linejoin":"round"}));
     // área suave sob a linha atual
