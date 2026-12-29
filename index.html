@@ -1647,6 +1647,20 @@
   .gl-foot small{margin-bottom:0}
   .obj-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:var(--gap)} .obj-list>.card{margin:0}
   .settle-btn{margin-top:12px}
+
+  /* itens da fatura: mesmos blocos das outras listas */
+  #stackInfo .inv-items{display:grid;gap:8px;margin-top:12px}
+  .inv-items .tx{padding:12px;gap:12px;background:var(--l2);border:0;border-radius:var(--r-2);box-shadow:var(--hair)}
+  .inv-items .tx:hover{background:var(--l2-h)}
+  .inv-items .avatar{width:36px;height:36px;border-radius:12px}
+  @media (min-width:640px){
+    /* com a lista aberta, o card ocupa a linha: cartão à esquerda, itens rolando à direita */
+    #cardsSec:has(.inv-items),#cardsSec:has(.inv-items)+#catSec{grid-column:1/-1}
+    #cardsSec:has(.inv-items){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:calc(var(--gap) + 2*var(--pad));align-content:start}
+    #cardsSec:has(.inv-items)>*,#cardsSec:has(.inv-items) #stackInfo>*{grid-column:1;min-width:0}
+    #cardsSec:has(.inv-items) #stackInfo{display:contents}
+    #cardsSec #stackInfo .inv-items{grid-column:2;grid-row:1/span 6;margin:0;align-content:start;height:0;min-height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}
+  }
 </style>
 </head>
 <body>
