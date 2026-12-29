@@ -2582,7 +2582,7 @@
     for (const i of splitItems()) if (i.key === mk && i.share){
       const t = i.tx, card = !t.ext && isCard(t) ? cardOf(t) : null;
       const v = i.who === "me" ? i.share : -i.share;
-      ev.push({day: card ? cardDay(card) : dayOf(t), v, label: `${i.who === "me" ? "A receber" : "A pagar"}: ${t.desc || t.cat}`});
+      ev.push({day: card ? cardDay(card) : dayOf(t), v, div: true});
     }
     for (const t of cashTxs(mk)) if (isSettle(t)){
       const v = t.type === "in" ? -t.cents : t.cents;
@@ -3177,7 +3177,15 @@
       days[d].net -= tot;
       days[d].ev.push({kind:"bill", label:`Fatura ${card.name} (vence ${pad(due.getDate())}/${pad(due.getMonth() + 1)})`, v:-tot});
     }
-    for (const e of divAdjust(mk, items).ev){ days[e.day].net += e.v; days[e.day].ev.push({kind: e.v > 0 ? "pay" : "out", label: e.label, v: e.v}); }
+    for (const e of divAdjust(mk, items).ev){ days[e.day].net += e.v; days[e.day].ev.push({kind: e.v > 0 ? "pay" : "out", label: e.label, v: e.v, div: e.div}); }
+    // a divisão entra como um total só (a receber / a pagar), no topo da lista do dia
+    for (const o of days) if (o && o.ev.some(e => e.div)){
+      const tot = [["pay", "A receber"], ["out", "A pagar"]].map(([kind, lb]) => {
+        const its = o.ev.filter(e => e.div && e.kind === kind);
+        return its.length ? {kind, label: `${lb} ${kind === "pay" ? "de" : "para"} ${nameL()} (total)`, v: its.reduce((s, e) => s + e.v, 0)} : null;
+      }).filter(Boolean);
+      o.ev = [...tot, ...o.ev.filter(e => !e.div)];
+    }
     return {dim, days};
   }
   // Menu inferior: ao rolar para baixo fica borrado e transparente, sem sair do lugar; volta ao parar, ao subir ou ao tocar
@@ -3204,6 +3212,28 @@
     bar.addEventListener("pointerdown", clear);
     if (vv){ vv.addEventListener("resize", pin); vv.addEventListener("scroll", pin); }
   }
+  // Balão no toque: abre ao tocar e fica aberto; fecha ao tocar de novo no mesmo ponto ou em qualquer outro lugar.
+  // Com mouse continua igual: segue o ponteiro e fecha ao sair.
+  let pinned = null;   // {tip, key, hide}
+  const unpin = () => { const p = pinned; pinned = null; if (p) p.hide(); };
+  function bindTip(hit, tip, keyOf, show, hide){
+    let skip = false;
+    const touch = e => e.pointerType === "touch";
+    hit._tip = tip;
+    hit.addEventListener("pointerdown", e => {
+      if (!touch(e)) return show(e);
+      const key = keyOf(e);
+      skip = !!pinned && pinned.tip === tip && pinned.key === key;
+      if (skip) return unpin();
+      if (pinned && pinned.tip !== tip) unpin();
+      show(e); pinned = {tip, key, hide};
+    });
+    hit.addEventListener("pointermove", e => { if (touch(e) && (skip || !pinned)) return; show(e); if (touch(e)) pinned = {tip, key: keyOf(e), hide}; });
+    hit.addEventListener("pointerleave", e => { if (!touch(e)) hide(); });
+    hit.addEventListener("pointercancel", unpin);   // o dedo virou rolagem da página
+  }
+  document.addEventListener("pointerdown", e => { if (pinned && !(e.target && e.target._tip)) unpin(); }, true);
+  const resetTip = tip => { tip.hidden = true; if (pinned && pinned.tip === tip) pinned = null; };   // o gráfico foi redesenhado
   // balão dos gráficos: centralizado no ponto tocado, mas sempre inteiro dentro do card
   function placeTip(tip, px){
     const w = tip.parentElement.clientWidth;
@@ -3302,9 +3332,10 @@
     const dot = svgEl("circle", {r:7, fill:"#f5f5f7", stroke:"#141615", "stroke-width":3, visibility:"hidden"});
     const hit = svgEl("rect", {x:X0 - 20, y:0, width:X1 - X0 + 40, height:H, fill:"transparent", style:"cursor:crosshair"});
     svg.append(guide, dot, hit);
+    const dayAt = ev => { const r = svg.getBoundingClientRect(); return Math.max(1, Math.min(dim, Math.round(((ev.clientX - r.left) / r.width * W - X0) / (X1 - X0) * (dim - 1) + 1))); };
     const show = ev => {
       const r = svg.getBoundingClientRect();
-      const d = Math.max(1, Math.min(dim, Math.round(((ev.clientX - r.left) / r.width * W - X0) / (X1 - X0) * (dim - 1) + 1)));
+      const d = dayAt(ev);
       guide.setAttribute("x1", x(d)); guide.setAttribute("x2", x(d)); guide.setAttribute("visibility", "visible");
       dot.setAttribute("cx", x(d)); dot.setAttribute("cy", y(cum[d])); dot.setAttribute("visibility", "visible");
       const evs = days[d].ev.slice(0, 4);
@@ -3317,7 +3348,7 @@
       placeTip(tip, x(d) / W * r.width);
     };
     const hide = () => { tip.hidden = true; guide.setAttribute("visibility","hidden"); dot.setAttribute("visibility","hidden"); };
-    hit.addEventListener("pointermove", show); hit.addEventListener("pointerdown", show); hit.addEventListener("pointerleave", hide);
+    bindTip(hit, tip, dayAt, show, hide); resetTip(tip);
   }
 
   // ---------- Entradas e saídas (3/6/12 meses) ----------
@@ -3373,6 +3404,7 @@
       h("span", {}, h("i", {class:"sw out"}), "Saídas ", h("b", {class:"num", text:brl(sumOut)})),
       h("span", {}, "Sobrou ", h("b", {class:"num " + (sumIn - sumOut >= 0 ? "pos" : "negc"), text:brl(sumIn - sumOut)})));
     const hide = () => { tip.hidden = true; groups.forEach(g => g.hit.setAttribute("fill", "transparent")); };
+    resetTip(tip);
     for (const {hit, gx, i} of groups){
       const show = () => {
         groups.forEach(g => g.hit.setAttribute("fill", "transparent")); hit.setAttribute("fill", "rgba(255,255,255,.04)");
@@ -3382,8 +3414,8 @@
         tip.hidden = false;
         placeTip(tip, gx / W * r.width);
       };
-      hit.addEventListener("pointerenter", show); hit.addEventListener("pointerdown", show); hit.addEventListener("pointerleave", hide);
-      hit.addEventListener("click", () => { const [yy,mm] = keys[i].split("-").map(Number); view = new Date(yy, mm-1, 1); render(); });
+      bindTip(hit, tip, () => keys[i], show, hide);
+      hit.addEventListener("click", () => { if (keys[i] === mk) return; const [yy,mm] = keys[i].split("-").map(Number); view = new Date(yy, mm-1, 1); render(); });
     }
     return {keys, vals};
   }
@@ -5025,7 +5057,7 @@
     for (const t of txs){ const c = purchaseCost(t); if (c > 0 && t.date >= sK && t.date <= eK) byDay[t.date] = (byDay[t.date]||0) + c; }
     const vals = Object.values(byDay), max = Math.max(1, ...vals);
     const lvl = v => !v ? 0 : Math.min(4, 1 + Math.floor(Math.sqrt(v / max) * 3.999));
-    const grid = $("heat"), tip = $("heatTip");
+    const grid = $("heat"), tip = $("heatTip"); resetTip(tip);
     const WD = ["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
     const cells = [h("span")];
     for (let w = 0; w < 12; w++){ const d = new Date(start); d.setDate(start.getDate() + 7*w); const prevW = new Date(d); prevW.setDate(d.getDate() - 7);
@@ -5046,7 +5078,7 @@
             tip.hidden = false; placeTip(tip, cr.left - gr.left + cr.width/2);
             tip.style.top = (cr.top - gr.top - tip.offsetHeight - 6) + "px";
           };
-          c.addEventListener("pointerenter", show); c.addEventListener("pointerdown", show); c.addEventListener("pointerleave", () => tip.hidden = true);
+          bindTip(c, tip, () => c, show, () => { tip.hidden = true; });
         }
         cells.push(c);
       }
@@ -5164,10 +5196,10 @@
     const hit = el("rect", {x:X0 - 20, y:0, width:X1 - X0 + 40, height:H, fill:"transparent", style:"cursor:crosshair"});
     svg.append(guide, dotP, dotC, hit);
     const tip = $("cumTip");
+    const dayAt = ev => { const r = svg.getBoundingClientRect(); return Math.max(1, Math.min(31, Math.round(((ev.clientX - r.left) / r.width * W - X0) / (X1 - X0) * 30 + 1))); };
     const show = ev => {
       const r = svg.getBoundingClientRect();
-      const vx = (ev.clientX - r.left) / r.width * W;
-      const d = Math.max(1, Math.min(31, Math.round((vx - X0) / (X1 - X0) * 30 + 1)));
+      const d = dayAt(ev);
       const hasC = d <= today && d <= dim, hasP = d <= pdim;
       guide.setAttribute("x1", x(d)); guide.setAttribute("x2", x(d)); guide.setAttribute("visibility", "visible");
       dotC.setAttribute("visibility", hasC ? "visible" : "hidden"); if (hasC){ dotC.setAttribute("cx", x(d)); dotC.setAttribute("cy", yy(C.cum[d])); }
@@ -5180,9 +5212,7 @@
       placeTip(tip, px);
     };
     const hide = () => { tip.hidden = true; [guide, dotC, dotP].forEach(n => n.setAttribute("visibility", "hidden")); };
-    hit.addEventListener("pointermove", show);
-    hit.addEventListener("pointerdown", show);
-    hit.addEventListener("pointerleave", hide);
+    bindTip(hit, tip, dayAt, show, hide); resetTip(tip);
   }
 
   // =====================================================================
