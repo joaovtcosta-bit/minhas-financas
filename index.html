@@ -1670,15 +1670,14 @@
   .buy-ans .caption{font-size:var(--fs-2);color:var(--text)}
   #buyRes .ok{--c:var(--green)} #buyRes .warn{--c:#f2b45a} #buyRes .bad{--c:var(--red)}
   #bdBuy .ig-row,#bdBuy .ig-row>span{font-size:var(--fs-2)}
-  .buy-list .caption{margin-bottom:4px}
+  .buy-list .caption{margin:8px 0 4px} .buy-list .seg{display:flex;margin-top:10px} .buy-list .seg button{flex:1;padding-left:6px;padding-right:6px;white-space:nowrap}
+  .buy-gd{grid-column:1/-1}
   .buy-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:baseline;gap:6px 10px;padding:10px 0}
   .buy-row+.buy-row{border-top:1px solid rgba(255,255,255,.06)}
   .buy-m{font-weight:500} .buy-row small{font-size:var(--fs-1);color:var(--muted)} .buy-row b{font-weight:650}
   .buy-row.warn b,.buy-row.bad b{color:var(--c)}
   .buy-bar{grid-column:1/-1;height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
   .buy-bar i{display:block;height:100%;border-radius:3px;background:var(--c)}
-  .buy-row.same{opacity:.6}
-  .buy-daily>span{flex:1;min-width:0;padding:10px 0} .buy-daily small{display:block;font-size:var(--fs-1);font-weight:400;color:var(--muted);margin-top:2px}
 </style>
 </head>
 <body>
@@ -1995,7 +1994,7 @@
       <button type="button" data-type="bill" class="bill-t">Conta</button>
       <button type="button" data-type="in" class="in-t">Receita</button>
     </div>
-    <input class="amount-input num" id="fAmount" inputmode="decimal" placeholder="R$ 0,00" aria-label="Valor">
+    <input class="amount-input num" id="fAmount" data-money inputmode="numeric" placeholder="R$ 0,00" aria-label="Valor">
     <label for="fDesc">Descrição</label>
     <input id="fDesc" placeholder="Ex.: Almoço, Salário, Uber…" maxlength="80">
     <div class="row2" id="fRow">
@@ -2107,13 +2106,14 @@
     </div>
     <form id="buyForm" novalidate>
       <label class="sub-lbl" for="buyAmt">Quanto custa?</label>
-      <input class="amount-input num" id="buyAmt" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off">
+      <input class="amount-input num" id="buyAmt" data-money inputmode="numeric" placeholder="R$ 0,00" autocomplete="off">
       <div class="sub-lbl">Como você pagaria?</div>
       <div class="seg" id="buySeg"><button type="button" data-k="card">Cartão</button><button type="button" data-k="acc">Pix ou conta</button></div>
       <div class="ig">
         <label class="ig-row" id="buyCardRow"><span>Cartão</span><select id="buyCardSel"></select></label>
         <label class="ig-row" id="buyInstRow"><span>Parcelas</span><select id="buyInst"></select></label>
         <label class="ig-row" id="buyAccRow"><span>Pagar com</span><select id="buyAcc"></select></label>
+        <label class="ig-row"><span>Categoria</span><select id="buyCat"></select></label>
         <label class="ig-row" for="buySplit"><span id="buySplitLbl">Dividir</span><input type="checkbox" class="switch" id="buySplit"></label>
       </div>
       <div class="obj-calc">Nada é registrado. É só uma simulação.</div>
@@ -2133,8 +2133,8 @@
     </div>
     <div class="ig">
       <label class="ig-row"><span>Nome</span><input id="objName" maxlength="40" placeholder="Ex.: Trocar de carro"></label>
-      <label class="ig-row"><span>Quanto</span><input id="objTarget" class="num" inputmode="decimal" placeholder="R$ 0,00"></label>
-      <label class="ig-row" id="objHaveRow"><span>Já tenho</span><input id="objHave" class="num" inputmode="decimal" placeholder="R$ 0,00"></label>
+      <label class="ig-row"><span>Quanto</span><input id="objTarget" class="num" data-money inputmode="numeric" placeholder="R$ 0,00"></label>
+      <label class="ig-row" id="objHaveRow"><span>Já tenho</span><input id="objHave" class="num" data-money inputmode="numeric" placeholder="R$ 0,00"></label>
     </div>
     <div class="ig-lbl">Prazo</div>
     <div class="pills" id="objTerm">
@@ -2157,7 +2157,7 @@
     </div>
     <div class="seg" id="svSeg"><button type="button" data-k="in" class="on">Guardar</button><button type="button" data-k="out">Retirar</button></div>
     <div class="ig">
-      <label class="ig-row"><span>Valor</span><input id="svAmt" class="num" inputmode="decimal" placeholder="R$ 0,00"></label>
+      <label class="ig-row"><span>Valor</span><input id="svAmt" class="num" data-money inputmode="numeric" placeholder="R$ 0,00"></label>
       <label class="ig-row"><span>Data</span><input id="svDate" type="date"></label>
     </div>
     <div class="obj-calc" id="svHint">Só registra no objetivo: não cria lançamento nem mexe no saldo.</div>
@@ -2297,7 +2297,21 @@
     const v = Number(s);
     return Number.isFinite(v) ? Math.round(v*100) : NaN;
   }
-  const centsInput = c => (c/100).toLocaleString("pt-BR",{minimumFractionDigits:2});
+  const centsInput = c => "R$ " + (c/100).toLocaleString("pt-BR",{minimumFractionDigits:2, maximumFractionDigits:2});
+  // Campos de valor (data-money): formatam em reais enquanto digita; os números entram pelos centavos (9 → 0,09 · 90000 → 900,00).
+  // Valor colado ou ditado inteiro ("1.234,56", "900") é lido como valor em reais.
+  document.addEventListener("input", e => {
+    const f = e.target;
+    if (!f.matches || !f.matches("input[data-money]")) return;
+    const whole = !e.inputType || /Paste|Dictation|Replacement|Drop/.test(e.inputType) || (e.inputType === "insertText" && (e.data || "").length > 1);
+    const c = whole ? parseCents(f.value) : Number(f.value.replace(/\D/g, "").slice(0, 11));
+    f.value = c > 0 ? centsInput(c) : "";
+    if (document.activeElement === f) f.setSelectionRange(f.value.length, f.value.length);
+  }, true);
+  document.addEventListener("click", e => {
+    const f = e.target;
+    if (f.matches && f.matches("input[data-money]") && f.selectionStart === f.selectionEnd) f.setSelectionRange(f.value.length, f.value.length);
+  });
 
   // ---------- Perfil (com migração das versões anteriores) ----------
   function normProfile(p){
@@ -2567,8 +2581,8 @@
     return out;
   }
   // monta a lista usada pelos cálculos; as fixas vão até o mês atual ou o mês que você está vendo, o que vier depois
-  function rebuildTxs(){
-    const nowK = monthKey(new Date()), viewK = monthKey(view), until = viewK > nowK ? viewK : nowK;
+  function rebuildTxs(untilK){
+    const nowK = monthKey(new Date()), viewK = monthKey(view), until = untilK || (viewK > nowK ? viewK : nowK);
     const cm = profile.catMap || {};
     const mapCat = t => t.ext && cm[t.cat] && cm[t.cat] !== t.cat ? {...t, cat: cm[t.cat], catOrig: t.cat} : t;
     txs = [...ownTxs.map(mapCat), ...fixedTxs(until), ...partnerFixedTxs(until).map(mapCat)];
@@ -4806,46 +4820,66 @@
   $("comCard").addEventListener("click", openCom);
   // ---------- Posso comprar? (simulação: nada é gravado até "Registrar esta compra") ----------
   // Sobra de cada mês = o mesmo saldo do Resumo (monthLeft), com contas fixas e parcelas projetadas até lá,
-  // menos (opcional) a média dos gastos do dia a dia que ainda não foram lançados naquele mês.
-  let buyKind = "card", buyDaily = true;
+  // menos o que ainda deve ser gasto naquele mês, conforme a escolha (buyBase):
+  //   avg = média dos seus gastos avulsos · goals = suas metas cumpridas (categoria sem meta entra pela média) · none = só o lançado
+  let buyKind = "card", buyBase = "avg";
+  try { const v = localStorage.getItem("mf-buy-base"); if (["avg","goals","none"].includes(v)) buyBase = v; } catch (e) {}
   const buyMonth = k => { const n = keyLabel(k, {month:"long"}); return k < shiftKey(todayISO().slice(0,7), 12) ? n : `${n} de ${k.slice(0,4)}`; };   // só mostra o ano quando o nome do mês se repete
   const buyCap = t => t.charAt(0).toUpperCase() + t.slice(1);
-  // gastos avulsos do mês (sem contas fixas, parcelas nem acertos), pela sua parte quando a divisão conta no saldo
-  function dailySpend(mk, items, splits){
-    const mine = (t, c) => profile.divInBalance && isSplit(t) ? c - shareOf(c, pctOf(t)) : c;
-    let v = 0;
-    for (const t of cashTxs(mk)) if (t.type === "out" && !t.fixed && !isSettle(t) && instOf(t) === 1) v += mine(t, t.cents);
-    for (const i of items) if (i.key === mk && i.of === 1 && !i.tx.fixed) v += mine(i.tx, i.cents);
-    if (profile.divInBalance) for (const i of splits) if (i.key === mk && i.who === "her" && i.of === 1 && !i.tx.fixed) v += i.share;
-    return Math.max(0, v);
+  // o que sai do seu bolso no mês (fatura do mês + conta + sua parte no que a outra pessoa pagou)
+  function monthOut(mk, items, splits){
+    const out = [], mine = (t, c) => profile.divInBalance && isSplit(t) ? c - shareOf(c, pctOf(t)) : c;
+    for (const t of cashTxs(mk)) if (t.type === "out" && !isSettle(t)) out.push({cat:t.cat, c:mine(t, t.cents), loose: !t.fixed && instOf(t) === 1});
+    for (const i of items) if (i.key === mk) out.push({cat:i.tx.cat, c:mine(i.tx, i.cents), loose: i.of === 1 && !i.tx.fixed});
+    if (profile.divInBalance) for (const i of splits) if (i.key === mk && i.who === "her") out.push({cat:i.tx.cat, c:i.share, loose: i.of === 1 && !i.tx.fixed});
+    return out;
   }
-  function simulateBuy({cents, card, n, split}){
-    const nowK = todayISO().slice(0,7), first = card ? invoiceKeyFor(todayISO(), card) : nowK;
-    const count = Math.max(6, n), lastK = shiftKey(first, count - 1), keep = txs;
-    const parts = splitCents(cents, n).map(c => split && profile.divInBalance ? c - shareOf(c, 50) : c);
-    let rows, avg = 0, base = [];
+  const buySum = (list, ok) => Math.max(0, list.reduce((s, x) => s + (ok(x) ? x.c : 0), 0));
+  function simulateBuy({cents, card, n, split, cat}, mode = buyBase){
+    const nowK = todayISO().slice(0,7), first = card ? invoiceKeyFor(todayISO(), card) : nowK, lastK = shiftKey(first, n - 1), keep = txs;
+    const full = splitCents(cents, n), mineOf = c => split ? c - shareOf(c, 50) : c;
+    const parts = full.map(c => profile.divInBalance ? mineOf(c) : c);
+    const goals = (profile.goals || []).filter(g => !(isInvest(g) && g.source === "left") && (g.cats || []).length);
+    // metas usadas na projeção: a de grupo maior vale quando uma categoria está em mais de uma
+    const covered = new Set(), used = [];
+    if (mode === "goals") for (const g of [...goals].sort((a, b) => b.cats.length - a.cats.length)){
+      const cats = g.cats.filter(c => !covered.has(c)); if (!cats.length) continue;
+      cats.forEach(c => covered.add(c)); used.push({g, cats});
+    }
     try {
-      txs = [...ownTxs, ...fixedTxs(lastK), ...partnerFixedTxs(lastK)];
-      const items = cardItems(), splits = splitItems();
-      base = [1, 2, 3].map(i => shiftKey(nowK, -i)).map(k => ({k, v: dailySpend(k, items, splits)})).filter(x => x.v > 0);
-      avg = base.length ? Math.round(base.reduce((s, x) => s + x.v, 0) / base.length) : 0;
-      const [y, m] = nowK.split("-").map(Number), dim = daysIn(y, m), daysLeft = dim - new Date().getDate();
-      rows = Array.from({length: count}, (_, i) => {
-        const k = shiftKey(first, i), {inC} = monthTotals(k, items);
-        let daily = Math.max(0, avg - dailySpend(k, items, splits));
-        if (k === nowK) daily = Math.min(daily, Math.round(avg * daysLeft / dim));
-        return {k, inC, left: monthLeft(k), daily, buy: parts[i] || 0};
+      rebuildTxs(lastK);
+      const items = cardItems(), splits = splitItems(), free = x => x.loose && !covered.has(x.cat);
+      const base = [1, 2, 3].map(i => shiftKey(nowK, -i)).map(k => ({k, list: monthOut(k, items, splits)})).filter(x => buySum(x.list, y => y.loose) > 0);
+      const avg = base.length ? Math.round(base.reduce((t, x) => t + buySum(x.list, free), 0) / base.length) : 0;
+      const [y, m] = nowK.split("-").map(Number), dim = daysIn(y, m), rest = (dim - new Date().getDate()) / dim;
+      const rows = parts.map((buy, i) => {
+        const k = shiftKey(first, i), {inC} = monthTotals(k, items), list = monthOut(k, items, splits);
+        // no mês atual só falta gastar a parte dos dias que restam
+        const cap = v => k === nowK ? Math.round(v * rest) : v;
+        const need = extra => {
+          if (mode === "none") return 0;
+          let t = Math.min(cap(avg), Math.max(0, avg - buySum(list, free)));
+          for (const {g, cats} of used){ const lim = goalLimit(g, k) || 0;
+            t += Math.min(cap(lim), Math.max(0, lim - buySum(list, x => cats.includes(x.cat)) - (cats.includes(cat) ? extra : 0))); }
+          return t;
+        };
+        const left = monthLeft(k), was = left - need(0), now = left - buy - need(buy);
+        return {k, inC, buy, was, now, st: now < 0 ? "bad" : now < inC * .1 ? "warn" : "ok"};
       });
+      // metas de gasto com a categoria da compra: mesma conta da tela de Metas (mês da compra, +1 por parcela)
+      const checks = !cat ? [] : goals.filter(g => !isInvest(g) && g.cats.includes(cat)).map(g => ({g, months: full.map((c, i) => {
+        const k = shiftKey(nowK, i), by = {};
+        for (const x of spendItems(k)) by[x.cat] = (by[x.cat] || 0) + x.cents;
+        return {k, lim: goalLimit(g, k) || 0, before: g.cats.reduce((t, x) => t + Math.max(0, by[x] || 0), 0), add: mineOf(c)};
+      }).filter(x => x.lim > 0)})).filter(x => x.months.length);
+      const saves = (profile.goals || []).filter(g => isInvest(g) && g.source === "left")
+        .map(g => ({g, miss: rows.filter(r => goalLimit(g, r.k) > 0 && r.now < goalLimit(g, r.k))}));
+      return {rows, avg, base, first, checks, saves, usedGoals: used.length};
     } finally { txs = keep; }
-    return {rows, avg, base, first};
   }
-  const buyState = (r, daily) => {
-    const was = r.left - (daily ? r.daily : 0), now = was - r.buy;
-    return {...r, was, now, st: now < 0 ? "bad" : now < r.inC * .1 ? "warn" : "ok"};
-  };
   function readBuy(){
     const card = buyKind === "card" ? profile.cards.find(c => c.id === $("buyCardSel").value) || null : null;
-    return {cents: parseCents($("buyAmt").value), card, n: card ? Number($("buyInst").value) || 1 : 1, split: $("buySplit").checked, account: $("buyAcc").value};
+    return {cents: parseCents($("buyAmt").value), card, n: card ? Number($("buyInst").value) || 1 : 1, split: $("buySplit").checked, account: $("buyAcc").value, cat: $("buyCat").value};
   }
   function paintBuy(){
     const hasCards = profile.cards.length > 0;
@@ -4857,10 +4891,12 @@
     const {cents} = readBuy();
     [...$("buyInst").options].forEach(o => { const n = Number(o.value); o.textContent = n === 1 ? "À vista (1x)" : cents > 0 ? `${n}x de ${brl(Math.round(cents / n))}` : `${n}x`; });
   }
-  function buyStep(result){ $("buyForm").hidden = result; $("buyRes").hidden = !result; $("bdBuy").querySelector(".sheet").scrollTop = 0; }
+  function buyStep(result){ $("buyForm").hidden = result; $("buyRes").hidden = !result; $("bdBuy").querySelector(".sheet").scrollTop = 0; if (!result) requestAnimationFrame(() => dispatchEvent(new Event("resize"))); }   // o destaque do seletor é medido só com a tela visível
   function openBuy(){
     const pick = (sel, opts) => { const cur = sel.value; sel.replaceChildren(...opts); if (opts.some(o => o.value === cur)) sel.value = cur; };
     pick($("buyCardSel"), profile.cards.map(c => h("option", {value:c.id, text:c.name})));
+    pick($("buyCat"), [h("option", {value:"", text:"Escolher (opcional)"}), ...catsFor("out").map(c => h("option", {value:c.name, text:c.name}))]);
+    $("buyCat").value = "";
     pick($("buyAcc"), accts().map(a => h("option", {value:a, text:a})));
     if (!$("buyInst").options.length) for (let n = 1; n <= MAX_INST; n++) $("buyInst").append(h("option", {value:String(n)}));
     $("buyInst").value = "1"; $("buyAmt").value = ""; $("buySplit").checked = false; $("buyErr").textContent = "";
@@ -4870,7 +4906,7 @@
   }
   const closeBuy = () => $("bdBuy").classList.remove("open");
   function renderBuy(){
-    const b = readBuy(), sim = simulateBuy(b), rows = sim.rows.map(r => buyState(r, buyDaily)), hit = rows.filter(r => r.buy > 0);
+    const b = readBuy(), sim = simulateBuy(b), rows = sim.rows, hit = rows, hasGoals = (profile.goals || []).length > 0;
     const fits = list => list.every(r => r.now >= 0 || r.was < 0);
     const worst = hit.reduce((a, r) => r.now < a.now ? r : a, hit[0]);
     const bad = hit.filter(r => r.now < 0), broke = hit.filter(r => r.now < 0 && r.was >= 0);
@@ -4885,50 +4921,79 @@
     const face = b.card && b.card.limit ? cardFaceInfo(b.card, todayISO().slice(0,7), cardItems()) : null;
     const free = face ? b.card.limit - face.tot - face.future - b.cents : null, over = free != null && free < 0;
     if (over && st !== "bad"){ st = "bad"; title = `Passa do limite do ${b.card.name}`; text = `Os meses comportam a compra, mas faltam ${brl(-free)} de limite no cartão.`; }
+    // no modo metas, passar de uma meta também vira aviso
+    const past = sim.checks.map(c => ({g:c.g, over:c.months.filter(x => x.before + x.add > x.lim)})).filter(x => x.over.length);
+    const missed = sim.saves.filter(x => x.miss.length);
+    if (buyBase === "goals" && st !== "bad" && (past.length || missed.length)){
+      st = "warn";
+      if (past.length){ const o = past[0].over[0]; title = `Cabe, mas passa da meta ${past[0].g.name}`; text = `Em ${buyMonth(o.k)} a meta passaria ${brl(o.before + o.add - o.lim)} do limite.`; }
+      else { const o = missed[0].miss[0]; title = `Cabe, mas não bate a meta ${missed[0].g.name}`; text = `Em ${buyMonth(o.k)} sobrariam ${brl(o.now)}, e a meta é ${brl(goalLimit(missed[0].g, o.k))}.`; }
+    }
     // não cabe: procura o menor número de parcelas em que nenhum mês fica negativo por causa da compra
     let tip = null;
     if (broke.length && !over && profile.cards.length){
       const card = b.card || profile.cards.find(c => c.id === $("buyCardSel").value) || profile.cards[0];
       const cf = card.limit ? cardFaceInfo(card, todayISO().slice(0,7), cardItems()) : null;
       if (!cf || card.limit - cf.tot - cf.future >= b.cents) for (let n = b.card ? b.n + 1 : 1; n <= MAX_INST && b.cents >= n; n++){
-        if (fits(simulateBuy({...b, card, n}).rows.map(r => buyState(r, buyDaily)).filter(r => r.buy > 0))){ tip = {card, n}; break; }
+        if (fits(simulateBuy({...b, card, n}).rows)){ tip = {card, n}; break; }
       }
     }
     const max = Math.max(1, ...rows.map(r => Math.max(r.was, r.now)));
     const ico = {ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>', warn:'<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.3v.2"/>', bad:'<path d="M7 7l10 10M17 7L7 17"/>'}[st];
     const svg = svgEl("svg", {viewBox:"0 0 24 24", fill:"none", stroke:"currentColor", "stroke-width":2.2, "stroke-linecap":"round", "stroke-linejoin":"round", "aria-hidden":"true"}); svg.innerHTML = ico;
     const kv = (a, v, cls) => h("div", {class:"ig-row"}, h("span", {text:a}), h("b", {class:"num" + (cls ? " " + cls : ""), text:v}));
-    const daily = sim.avg ? h("label", {class:"ig-row buy-daily"},
-      h("span", {}, "Contar gastos do dia a dia", h("small", {text:`média de ${brl(sim.avg)} por mês (${sim.base.map(x => mon(x.k)).reverse().join(", ")}), fora contas fixas e parcelas`})),
-      h("input", {type:"checkbox", class:"switch", id:"buyDaily"})) : null;
+    const baseNote = buyBase === "none" ? "Só com o que já está lançado."
+      : buyBase === "goals" ? (sim.usedGoals ? `Contando que você cumpre suas metas.${sim.avg ? ` Categorias sem meta entram pela média (${brl(sim.avg)} por mês).` : ""}`
+                                             : hasGoals ? "Suas metas não têm limite por categoria, então entra a média dos gastos." : "Você ainda não tem metas. Crie em Análise › Metas.")
+      : sim.avg ? `Descontando sua média de ${brl(sim.avg)} por mês em gastos do dia a dia (${sim.base.map(x => mon(x.k)).reverse().join(", ")}).` : "Ainda não há meses anteriores para calcular a média.";
+    const goalRows = [
+      ...sim.checks.map(({g, months}) => {
+        const over = months.filter(x => x.before + x.add > x.lim), x = over[0] || months.reduce((a, z) => z.lim - z.before - z.add < a.lim - a.before - a.add ? z : a);
+        const tot = x.before + x.add, left = x.lim - tot;
+        return h("div", {class:"buy-row " + (over.length ? "bad" : left < x.lim * .1 ? "warn" : "ok")},
+          h("span", {class:"buy-m", text:g.name}), h("small", {text:buyMonth(x.k)}), h("b", {class:"num", text: left < 0 ? `passa ${brl(-left)}` : `restam ${brl(left)}`}),
+          h("span", {class:"buy-bar"}, h("i", {style:`width:${Math.min(100, tot / x.lim * 100)}%`})),
+          h("small", {class:"buy-gd num", text:`já lançado ${brl(x.before)} + compra ${brl(x.add)} = ${brl(tot)} de ${brl(x.lim)}` + (over.length > 1 ? `. Passa em ${over.length} meses` : "")}));
+      }),
+      ...(buyBase === "goals" ? sim.saves : []).map(({g, miss}) => h("div", {class:"buy-row " + (miss.length ? "warn" : "ok")},
+        h("span", {class:"buy-m", text:g.name}), h("small", {}), h("b", {text: miss.length ? (miss.length === 1 ? `não bate em ${buyMonth(miss[0].k)}` : `não bate em ${miss.length} meses`) : "continua batendo"})))];
     $("buyRes").replaceChildren(...[
       h("div", {class:"buy-ans " + st, role:"status"}, svg, h("div", {}, h("div", {class:"buy-h", text:title}), h("div", {class:"caption", text}))),
       tip ? h("button", {type:"button", class:"btn ghost wide", id:"buyTip", text:`${b.card || tip.n > 1 ? `Em ${tip.n}x` : "À vista"} no ${tip.card.name} caberia. Ver`}) : null,
       rows.some(r => r.inC === 0) ? h("div", {class:"obj-calc", text:"Há meses sem nenhuma receita prevista. Cadastre seu salário em Config › Salário e receitas fixas para a conta ficar certa."}) : null,
-      h("div", {class:"card buy-list"}, h("div", {class:"t", text:"Quanto deve sobrar em cada mês"}),
-        h("div", {class:"caption", text: sim.avg && buyDaily ? "Já descontando sua média de gastos do dia a dia" : "Só com o que já está lançado, sem gastos do dia a dia"}),
-        ...rows.map(r => h("div", {class:"buy-row " + r.st + (r.buy ? "" : " same")},
+      h("div", {class:"card buy-list"}, h("div", {class:"t", text: rows.length > 1 ? "Quanto deve sobrar em cada mês" : "Quanto deve sobrar no mês"}),
+        h("div", {class:"seg mini", id:"buyBase", role:"group", "aria-label":"O que considerar"},
+          ...[["avg","Média de gastos"],["goals","Minhas metas"],["none","Só o lançado"]].map(([k, t]) => h("button", {type:"button", "data-b":k, class: k === buyBase ? "on" : "", text:t}))),
+        h("div", {class:"caption", text:baseNote}),
+        ...rows.map(r => h("div", {class:"buy-row " + r.st},
           h("span", {class:"buy-m", text:buyCap(buyMonth(r.k))}),
-          h("small", {class:"num", text: r.buy ? `era ${brl(r.was)}` : "não muda"}),
+          h("small", {class:"num", text: r.now === r.was ? "já dentro da meta" : `era ${brl(r.was)}`}),
           h("b", {class:"num", text:brl(r.now)}),
           h("span", {class:"buy-bar"}, h("i", {style:`width:${r.now < 0 ? 100 : Math.max(2, r.now / max * 100)}%`}))))),
+      goalRows.length ? h("div", {class:"card buy-list"}, h("div", {class:"t", text:"Suas metas com esta compra"}),
+        sim.checks.length && b.card && sim.first !== todayISO().slice(0,7) ? h("div", {class:"caption", text:`A meta conta no mês da compra; a fatura vem em ${buyMonth(sim.first)}.`}) : null, ...goalRows) : null,
+      buyBase === "goals" && hasGoals && !b.cat ? h("div", {class:"obj-calc", text:"Escolha a categoria da compra para conferir se ela passa da meta."}) : null,
+      buyBase === "goals" && b.cat && hasGoals && !sim.checks.length ? h("div", {class:"obj-calc", text:`A categoria ${b.cat} não está em nenhuma meta de gastos.`}) : null,
       h("div", {class:"ig"},
         kv("Compra", b.n > 1 ? `${b.n}x de ${brl(Math.round(b.cents / b.n))}` : brl(b.cents)),
         b.split ? kv("Sua parte", brl(b.cents - shareOf(b.cents, 50))) : null,
         kv(b.card ? "Primeira cobrança" : "Sai da conta", b.card ? `fatura de ${buyMonth(sim.first)}` : `hoje, ${b.account}`),
-        free != null ? kv("Limite livre depois", brl(free), free < 0 ? "negc" : "") : null,
-        daily),
+        free != null ? kv("Limite livre depois", brl(free), free < 0 ? "negc" : "") : null),
       over && bad.length ? h("div", {class:"err", text:`Também passa do limite do ${b.card.name}.`}) : null,
       h("div", {class:"obj-calc", text:"Conta com o que já está no app: salário e receitas fixas, contas, parcelas e a divisão."}),
       h("button", {type:"button", class:"btn primary wide", id:"buyBack", text:"Mudar valor ou parcelas"}),
       h("button", {type:"button", class:"btn ghost wide", id:"buyReg", text:"Registrar esta compra"})].filter(Boolean));
     if (tip) $("buyTip").addEventListener("click", () => { buyKind = "card"; $("buyCardSel").value = tip.card.id; $("buyInst").value = String(tip.n); paintBuy(); renderBuy(); });
-    if (daily){ $("buyDaily").checked = buyDaily; $("buyDaily").addEventListener("change", e => { buyDaily = e.target.checked; renderBuy(); }); }
+    $("buyBase").querySelectorAll("button").forEach(x => x.addEventListener("click", () => {
+      buyBase = x.dataset.b; try { localStorage.setItem("mf-buy-base", buyBase); } catch (e) {}
+      renderBuy();
+    }));
     $("buyBack").addEventListener("click", () => buyStep(false));
     $("buyReg").addEventListener("click", () => {
       closeBuy(); openForm(null, b.split ? "split" : "me");
       $("fAmount").value = centsInput(b.cents); $("fDate").value = todayISO();
       $("fAcc").value = b.card ? "card:" + b.card.id : b.account; fInst.value = String(b.n);
+      if (b.cat){ fCat = b.cat; setType("out"); }
       updateHints();
     });
   }
@@ -5528,7 +5593,7 @@
     let source = g.source === "left" ? "left" : "cats";
     let mode = g.mode === "pct" ? "pct" : "fixed";
     const nameIn = h("input", {maxlength:30, value:g.name});
-    const amtIn = h("input", {class:"num", inputmode:"decimal", placeholder:"R$ 0,00", value: g.cents ? centsInput(g.cents) : ""});
+    const amtIn = h("input", {class:"num", "data-money":"", inputmode:"numeric", placeholder:"R$ 0,00", value: g.cents ? centsInput(g.cents) : ""});
     const curK = monthKey(new Date()), inc = fixedIncome(curK);
     const pctIn = h("input", {class:"num", inputmode:"decimal", placeholder:"Ex.: 15", value: g.pct ? String(g.pct).replace(".", ",") : ""});
     const pctHint = h("div", {class:"hint"});
@@ -5627,7 +5692,7 @@
     const nameIn = h("input", {maxlength:24, placeholder:"Ex.: Nubank, Itaú", value:c.name});
     const closeIn = h("input", {type:"number", min:1, max:31, inputmode:"numeric", value:c.closeDay});
     const dueIn = h("input", {type:"number", min:1, max:31, inputmode:"numeric", value:c.dueDay});
-    const limIn = h("input", {class:"num", inputmode:"decimal", placeholder:"Opcional", value: c.limit ? centsInput(c.limit) : ""});
+    const limIn = h("input", {class:"num", "data-money":"", inputmode:"numeric", placeholder:"Opcional", value: c.limit ? centsInput(c.limit) : ""});
     const err = errBox();
     const save = async () => {
       const nm = nameIn.value.trim(), cl = Number(closeIn.value), du = Number(dueIn.value);
@@ -6012,7 +6077,7 @@
     const planned = recAmount(f, k) || 0;
     const today = ymd(new Date());
     const state = pay ? "paid" : today > due ? "late" : "pending";
-    const amtIn = h("input", {class:"num", inputmode:"decimal", value: centsInput(pay && pay.cents > 0 ? pay.cents : planned)});
+    const amtIn = h("input", {class:"num", "data-money":"", inputmode:"numeric", value: centsInput(pay && pay.cents > 0 ? pay.cents : planned)});
     const dateIn = h("input", {type:"date", value: pay ? pay.date : (today < due && today.startsWith(k) ? today : (today.startsWith(k) || today > due ? today : due))});
     const err = errBox();
     const setPaid = async v => {
@@ -6060,7 +6125,7 @@
     if (!f) return pageFix();
     const refK = isNew ? cur : (cur < fixFrom(f) ? fixFrom(f) : cur);
     const descIn = h("input", {maxlength:40, placeholder:"Ex.: Financiamento do carro, Netflix", value:f.desc});
-    const amtIn = h("input", {class:"num", inputmode:"decimal", placeholder:"R$ 0,00", value: isNew ? "" : centsInput(recAmount(f, refK) || 0)});
+    const amtIn = h("input", {class:"num", "data-money":"", inputmode:"numeric", placeholder:"R$ 0,00", value: isNew ? "" : centsInput(recAmount(f, refK) || 0)});
     const dayIn = h("input", {type:"number", min:1, max:31, inputmode:"numeric", value:f.day});
     const catSel = h("select", {}, catsFor("out").map(c => h("option", {value:c.name, text:c.name})));
     catSel.value = catsFor("out").some(c => c.name === f.cat) ? f.cat : "Outros";
@@ -6192,7 +6257,7 @@
     if (!r) return pageRec();
     const catOpts = catsFor("in").map(c => h("option", {value:c.name, text:`${c.emoji} ${c.name}`}));
     const descIn = h("input", {maxlength:40, placeholder:"Ex.: Salário", value:r.desc});
-    const amtIn = h("input", {class:"num", inputmode:"decimal", placeholder:"R$ 0,00", value: isNew ? "" : centsInput(recAmount(r, cur < r.start ? r.start : cur) || 0)});
+    const amtIn = h("input", {class:"num", "data-money":"", inputmode:"numeric", placeholder:"R$ 0,00", value: isNew ? "" : centsInput(recAmount(r, cur < r.start ? r.start : cur) || 0)});
     const dayIn = h("input", {type:"number", min:1, max:31, inputmode:"numeric", value:r.day});
     const catSel = h("select", {}, catOpts); catSel.value = catsFor("in").some(c => c.name === r.cat) ? r.cat : "Outros";
     const accSel = h("select", {}, accts().map(a => h("option", {value:a, text:a}))); accSel.value = accts().includes(r.account) ? r.account : accts()[0];
