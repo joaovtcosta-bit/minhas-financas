@@ -1679,6 +1679,18 @@
   .buy-row.warn b,.buy-row.bad b{color:var(--c)}
   .buy-bar{grid-column:1/-1;height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
   .buy-bar i{display:block;height:100%;border-radius:3px;background:var(--c)}
+
+  /* objetivos: aporte x rendimento */
+  .obj-bar{display:flex} .obj-bar i{flex:none} .obj-bar i.yl,.obj-mix i.yl{background:var(--green)}
+  .obj-bar i:has(+.yl){border-top-right-radius:0;border-bottom-right-radius:0} .obj-bar i.yl{border-top-left-radius:0;border-bottom-left-radius:0}
+  .obj-mix{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0;font-size:var(--fs-1);color:var(--muted)}
+  .obj-mix span{display:inline-flex;align-items:center;gap:6px} .obj-mix i{width:7px;height:7px;border-radius:50%;background:#f4f5f7}
+  #objHist{margin:4px 0 16px} #objHist .caption{margin:2px 0 8px} #objHist .ig{max-height:264px;overflow-y:auto;margin:0}
+  #objHist[hidden]{display:none}
+  .obj-mv{gap:10px;font-size:var(--fs-2)} .obj-mv>span{flex:1;font-size:var(--fs-2)} .obj-mv small{font-size:var(--fs-1);color:var(--muted)} .obj-mv b{min-width:104px;text-align:right;font-weight:600}
+  .obj-mv .btn.yl{color:var(--green)}
+  #svSeg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))} #svSeg button{padding-left:4px;padding-right:4px;white-space:nowrap}
+  .obj-mv .btn.small{background:var(--l2);color:var(--text);box-shadow:var(--hair);border:0;font-weight:500} .obj-mv .btn.small.yl{color:var(--green)}
 </style>
 </head>
 <body>
@@ -2145,6 +2157,11 @@
     <input type="month" id="objDate" hidden>
     <div class="obj-calc" id="objCalc"></div>
     <div class="err" id="objErr"></div>
+    <div id="objHist" hidden>
+      <div class="t">Histórico</div>
+      <div class="caption">Toque em Aporte ou Rendimento para trocar o tipo.</div>
+      <div class="ig" id="objMoves"></div>
+    </div>
     <button type="button" class="btn primary wide" id="objSave">Criar objetivo</button>
     <button type="button" class="link-quiet" id="objDel" hidden>Excluir objetivo</button>
   </div>
@@ -2156,12 +2173,12 @@
       <div><div class="overline" id="svObj"></div><h2 id="svTitle">Guardar</h2></div>
       <button type="button" class="x-btn" id="svClose" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
-    <div class="seg" id="svSeg"><button type="button" data-k="in" class="on">Guardar</button><button type="button" data-k="out">Retirar</button></div>
+    <div class="seg" id="svSeg"><button type="button" data-k="in" class="on">Aporte</button><button type="button" data-k="yield">Rendimento</button><button type="button" data-k="out">Retirar</button></div>
     <div class="ig">
       <label class="ig-row"><span>Valor</span><input id="svAmt" class="num" data-money inputmode="numeric" placeholder="R$ 0,00"></label>
       <label class="ig-row"><span>Data</span><input id="svDate" type="date"></label>
     </div>
-    <div class="obj-calc" id="svHint">Só registra no objetivo: não cria lançamento nem mexe no saldo.</div>
+    <div class="obj-calc" id="svHint"></div>
     <div class="err" id="svErr"></div>
     <button type="button" class="btn primary wide" id="svOk">Guardar</button>
   </div>
@@ -5021,22 +5038,24 @@
 
   // ===== Objetivos: dinheiro com destino =====
   const objSaved = o => o.moves.reduce((s, mv) => s + mv.c, 0);
+  const objYield = o => o.moves.reduce((s, mv) => s + (mv.y ? mv.c : 0), 0);   // só o que rendeu
   const monLong = k => { const [y, m] = k.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString("pt-BR", {month:"short"}).replace(".", "") + "/" + y; };
   // média guardada por mês nos últimos 3 meses (este mês incluído)
-  const objPace = o => { const nowK = monthKey(new Date()), from = shiftKey(nowK, -2);
-    return o.moves.filter(mv => !mv.first && mv.d.slice(0, 7) >= from && mv.d.slice(0, 7) <= nowK).reduce((s, mv) => s + mv.c, 0) / 3; };  // "já tenho" não conta como ritmo
+  const objPace = (o, only) => { const nowK = monthKey(new Date()), from = shiftKey(nowK, -2);
+    return o.moves.filter(mv => !mv.first && (!only || (only === "yield") === !!mv.y) && mv.d.slice(0, 7) >= from && mv.d.slice(0, 7) <= nowK).reduce((s, mv) => s + mv.c, 0) / 3; };  // "já tenho" não conta como ritmo
   // quanto guardar por mês para chegar no prazo (prazo de N meses = N meses guardando; mínimo 1)
   const objNeed = o => { if (!o.deadline) return 0; const n = Math.max(1, kdiff(monthKey(new Date()), o.deadline)), left = o.target - objSaved(o);
     return n > 0 && left > 0 ? Math.ceil(left / n / 100) * 100 : 0; };
   function renderObjectives(){
     const list = profile.objectives || [], nowK = monthKey(new Date());
-    const tot3 = list.reduce((s, o) => s + objPace(o) * 3, 0), needAll = list.reduce((s, o) => s + objNeed(o), 0);
+    const tot3 = list.reduce((s, o) => s + objPace(o, "in") * 3, 0), yld3 = list.reduce((s, o) => s + objPace(o, "yield") * 3, 0), needAll = list.reduce((s, o) => s + objNeed(o), 0);
+    const yTxt = yld3 > 0 ? ` O dinheiro rendeu em média ${brl(Math.round(yld3 / 3))} por mês.` : "";
     $("objPace").replaceChildren(h("div", {class:"eyebrow", text:"Seu ritmo"}),
       h("p", {text: !list.length ? "Crie um objetivo (ex.: reserva de emergência, trocar de carro), diga quanto e em quanto tempo, e o app calcula quanto guardar por mês."
-        : tot3 > 0 ? `Nos últimos 3 meses você guardou em média ${brl(Math.round(tot3 / 3))} por mês nos objetivos.` + (needAll ? ` Para cumprir todos os prazos: ${brl(needAll)} por mês.` : "")
-        : `Nos últimos 3 meses nada foi guardado. Toque em Guardar num objetivo para registrar.` + (needAll ? ` Para cumprir os prazos: ${brl(needAll)} por mês.` : "")}));
+        : tot3 > 0 ? `Nos últimos 3 meses você guardou em média ${brl(Math.round(tot3 / 3))} por mês nos objetivos.` + yTxt + (needAll ? ` Para cumprir todos os prazos: ${brl(needAll)} por mês.` : "")
+        : `Nos últimos 3 meses nada foi guardado. Toque em Guardar num objetivo para registrar.` + yTxt + (needAll ? ` Para cumprir os prazos: ${brl(needAll)} por mês.` : "")}));
     $("objList").replaceChildren(...list.map(o => {
-      const saved = objSaved(o), pct = saved / o.target, left = o.target - saved, pace = objPace(o), need = objNeed(o);
+      const saved = objSaved(o), pct = saved / o.target, left = o.target - saved, pace = objPace(o), need = objNeed(o), yl = objYield(o), yShare = saved > 0 ? Math.min(1, yl / saved) : 0;
       let fore;
       if (left <= 0) fore = h("div", {class:"obj-l ok", text:"Objetivo alcançado"});
       else if (pace > 0){ const k = shiftKey(nowK, Math.ceil(left / pace)); fore = h("div", {class:"obj-l", text:`No seu ritmo, chega em ${monLong(k)}`}); }
@@ -5048,7 +5067,8 @@
         h("div", {class:"obj-top"}, h("button", {type:"button", class:"obj-nm", text:o.name, onclick: () => openObj(o.id)}),
           h("button", {type:"button", class:"btn small obj-save", text:"Guardar", onclick: () => openSave(o.id)})),
         h("div", {class:"obj-val"}, h("b", {class:"num", text: brl(saved)}), h("span", {class:"num", text:` / ${brl(o.target)} · ${Math.floor(Math.min(1, pct) * 100)}%`})),
-        h("div", {class:"obj-bar"}, h("i", {style:`width:${Math.min(100, pct * 100).toFixed(1)}%`})),
+        h("div", {class:"obj-bar"}, h("i", {style:`width:${(Math.min(1, pct) * (1 - yShare) * 100).toFixed(1)}%`}), yShare > 0 ? h("i", {class:"yl", style:`width:${(Math.min(1, pct) * yShare * 100).toFixed(1)}%`}) : null),
+        yl > 0 ? h("div", {class:"obj-mix num"}, h("span", {}, h("i", {}), `Você colocou ${brl(Math.max(0, saved - yl))}`), h("span", {}, h("i", {class:"yl"}), `Rendeu ${brl(yl)}`)) : null,
         fore, due);
     }));
   }
@@ -5076,9 +5096,25 @@
     $("objSave").textContent = objEdit ? "Salvar" : "Criar objetivo";
     $("objDel").hidden = !objEdit;
     $("objErr").textContent = "";
-    paintObjCalc();
+    paintObjCalc(); paintObjMoves();
     $("bdObj").classList.add("open");
     setTimeout(() => (objEdit ? null : $("objName").focus()), 60);
+  }
+  // histórico: tocar no tipo troca entre aporte e rendimento (vale para registros antigos)
+  function paintObjMoves(){
+    const list = objEdit ? objEdit.moves.map((mv, i) => ({mv, i})).sort((a, b) => b.mv.d.localeCompare(a.mv.d) || b.i - a.i) : [];
+    $("objHist").hidden = !list.length;
+    $("objMoves").replaceChildren(...list.map(({mv, i}) => {
+      const day = `${mv.d.slice(8,10)}/${mv.d.slice(5,7)}/${mv.d.slice(0,4)}`, kind = mv.c < 0 ? "Retirada" : mv.first ? "Já tinha" : mv.y ? "Rendimento" : "Aporte";
+      const swap = mv.c > 0 && !mv.first;
+      return h("div", {class:"ig-row obj-mv"}, h("span", {class:"num", text:day}),
+        swap ? h("button", {type:"button", class:"btn small" + (mv.y ? " yl" : ""), "aria-label":`${kind} de ${brl(mv.c)} em ${day}. Trocar para ${mv.y ? "aporte" : "rendimento"}`, text:kind, onclick: async () => {
+          const moves = objEdit.moves.map((x, j) => { if (j !== i) return x; const {y, ...r} = x; return y ? r : {...r, y: true}; });
+          const objectives = profile.objectives.map(o => o.id === objEdit.id ? {...o, moves} : o);
+          if (await saveProfile({...profile, objectives})){ objEdit = profile.objectives.find(o => o.id === objEdit.id); render(); paintObjMoves(); }
+        }}) : h("small", {text:kind}),
+        h("b", {class:"num", text:`${mv.c < 0 ? "−" : "+"}${brl(Math.abs(mv.c))}`}));
+    }));
   }
   const closeObj = () => $("bdObj").classList.remove("open");
   $("objTerm").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
@@ -5120,8 +5156,9 @@
   }
   function paintSave(){
     $("svSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.k === svKind));
-    $("svTitle").textContent = svKind === "in" ? "Guardar" : "Retirar";
-    $("svOk").textContent = svKind === "in" ? "Guardar" : "Retirar";
+    $("svTitle").textContent = svKind === "out" ? "Retirar" : "Guardar";
+    $("svOk").textContent = {in:"Registrar aporte", yield:"Registrar rendimento", out:"Retirar"}[svKind];
+    $("svHint").textContent = {in:"Dinheiro que você colocou.", yield:"O que a aplicação rendeu, sem você colocar dinheiro.", out:"Dinheiro que você tirou."}[svKind] + " Só registra no objetivo: não cria lançamento nem mexe no saldo.";
   }
   $("svSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { svKind = b.dataset.k; paintSave(); }));
   const closeSave = () => $("bdSave").classList.remove("open");
@@ -5131,9 +5168,9 @@
     const c = parseCents($("svAmt").value), d = $("svDate").value || todayISO();
     if (!(c > 0)) return $("svErr").textContent = "Informe o valor.";
     if (svKind === "out" && c > objSaved(svObj)) return $("svErr").textContent = `O objetivo tem ${brl(objSaved(svObj))}.`;
-    const mv = {d, c: svKind === "in" ? c : -c};
+    const mv = {d, c: svKind === "out" ? -c : c, ...(svKind === "yield" ? {y: true} : {})};   // y = rendimento
     const objectives = profile.objectives.map(o => o.id === svObj.id ? {...o, moves: [...o.moves, mv]} : o);
-    if (await saveProfile({...profile, objectives})){ toast(svKind === "in" ? `${brl(c)} guardado em ${svObj.name}` : `${brl(c)} retirado de ${svObj.name}`); closeSave(); render(); }
+    if (await saveProfile({...profile, objectives})){ toast({in:`${brl(c)} guardado em ${svObj.name}`, yield:`${brl(c)} de rendimento em ${svObj.name}`, out:`${brl(c)} retirado de ${svObj.name}`}[svKind]); closeSave(); render(); }
   });
   document.addEventListener("keydown", e => { if (e.key === "Escape"){ closeBuy(); closeCom(); closeObj(); closeSave(); } });
 
