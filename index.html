@@ -1689,7 +1689,7 @@
   #objHist[hidden]{display:none}
   .obj-mv{gap:10px;font-size:var(--fs-2)} .obj-mv>span{flex:1;font-size:var(--fs-2)} .obj-mv small{font-size:var(--fs-1);color:var(--muted)} .obj-mv b{min-width:104px;text-align:right;font-weight:600}
   .obj-mv .btn.yl{color:var(--green)}
-  #svSeg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))} #svSeg button{padding-left:4px;padding-right:4px;white-space:nowrap}
+  #svTypeRow[hidden]{display:none} #bdSave .ig-row>span,#bdObj .ig>label>span{font-size:var(--fs-2)} #svType{margin:0;gap:6px;flex-wrap:nowrap} #svType button{padding:7px 13px;font-size:var(--fs-1)}
   .obj-mv .btn.small{background:var(--l2);color:var(--text);box-shadow:var(--hair);border:0;font-weight:500} .obj-mv .btn.small.yl{color:var(--green)}
 </style>
 </head>
@@ -2173,8 +2173,9 @@
       <div><div class="overline" id="svObj"></div><h2 id="svTitle">Guardar</h2></div>
       <button type="button" class="x-btn" id="svClose" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
-    <div class="seg" id="svSeg"><button type="button" data-k="in" class="on">Aporte</button><button type="button" data-k="yield">Rendimento</button><button type="button" data-k="out">Retirar</button></div>
+    <div class="seg" id="svSeg"><button type="button" data-k="in" class="on">Guardar</button><button type="button" data-k="out">Retirar</button></div>
     <div class="ig">
+      <div class="ig-row" id="svTypeRow"><span>Tipo</span><div class="pills" id="svType" role="group" aria-label="Tipo"><button type="button" data-y="0" class="on">Aporte</button><button type="button" data-y="1">Rendimento</button></div></div>
       <label class="ig-row"><span>Valor</span><input id="svAmt" class="num" data-money inputmode="numeric" placeholder="R$ 0,00"></label>
       <label class="ig-row"><span>Data</span><input id="svDate" type="date"></label>
     </div>
@@ -5150,15 +5151,20 @@
   let svObj = null, svKind = "in";
   function openSave(id){
     svObj = (profile.objectives || []).find(o => o.id === id); if (!svObj) return;
-    svKind = "in"; paintSave();
+    svKind = "in"; svYield = false; paintSave();
     $("svObj").textContent = svObj.name; $("svAmt").value = ""; $("svDate").value = todayISO(); $("svErr").textContent = "";
     $("bdSave").classList.add("open"); setTimeout(() => $("svAmt").focus(), 60);
   }
+  let svYield = false;   // Guardar: aporte (false) ou rendimento (true)
+  const svMode = () => svKind === "out" ? "out" : svYield ? "yield" : "in";
+  $("svType").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { svYield = b.dataset.y === "1"; paintSave(); }));
   function paintSave(){
+    $("svTypeRow").hidden = svKind === "out";
+    $("svType").querySelectorAll("button").forEach(b => { const on = (b.dataset.y === "1") === svYield; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     $("svSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.k === svKind));
     $("svTitle").textContent = svKind === "out" ? "Retirar" : "Guardar";
-    $("svOk").textContent = {in:"Registrar aporte", yield:"Registrar rendimento", out:"Retirar"}[svKind];
-    $("svHint").textContent = {in:"Dinheiro que você colocou.", yield:"O que a aplicação rendeu, sem você colocar dinheiro.", out:"Dinheiro que você tirou."}[svKind] + " Só registra no objetivo: não cria lançamento nem mexe no saldo.";
+    $("svOk").textContent = {in:"Registrar aporte", yield:"Registrar rendimento", out:"Retirar"}[svMode()];
+    $("svHint").textContent = {in:"Dinheiro que você colocou.", yield:"O que a aplicação rendeu, sem você colocar dinheiro.", out:"Dinheiro que você tirou."}[svMode()] + " Só registra no objetivo: não cria lançamento nem mexe no saldo.";
   }
   $("svSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { svKind = b.dataset.k; paintSave(); }));
   const closeSave = () => $("bdSave").classList.remove("open");
@@ -5168,9 +5174,9 @@
     const c = parseCents($("svAmt").value), d = $("svDate").value || todayISO();
     if (!(c > 0)) return $("svErr").textContent = "Informe o valor.";
     if (svKind === "out" && c > objSaved(svObj)) return $("svErr").textContent = `O objetivo tem ${brl(objSaved(svObj))}.`;
-    const mv = {d, c: svKind === "out" ? -c : c, ...(svKind === "yield" ? {y: true} : {})};   // y = rendimento
+    const mv = {d, c: svKind === "out" ? -c : c, ...(svMode() === "yield" ? {y: true} : {})};   // y = rendimento
     const objectives = profile.objectives.map(o => o.id === svObj.id ? {...o, moves: [...o.moves, mv]} : o);
-    if (await saveProfile({...profile, objectives})){ toast({in:`${brl(c)} guardado em ${svObj.name}`, yield:`${brl(c)} de rendimento em ${svObj.name}`, out:`${brl(c)} retirado de ${svObj.name}`}[svKind]); closeSave(); render(); }
+    if (await saveProfile({...profile, objectives})){ toast({in:`${brl(c)} guardado em ${svObj.name}`, yield:`${brl(c)} de rendimento em ${svObj.name}`, out:`${brl(c)} retirado de ${svObj.name}`}[svMode()]); closeSave(); render(); }
   });
   document.addEventListener("keydown", e => { if (e.key === "Escape"){ closeBuy(); closeCom(); closeObj(); closeSave(); } });
 
