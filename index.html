@@ -1652,6 +1652,33 @@
   .tip-r>b{flex:none;margin-left:8px;font-weight:600;white-space:nowrap}
   .tip .tip-d{flex:none;width:7px;height:7px;border:0;border-radius:50%;margin:0;background:var(--muted2)}
   .tip .tip-d.pay{background:var(--green)} .tip .tip-d.bill{background:#f2b45a}
+
+  /* ---------- Posso comprar? ---------- */
+  .buy-card{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer}
+  .buy-card .avatar svg{width:20px;height:20px}
+  .buy-tx{flex:1;min-width:0;display:grid;gap:2px}
+  .buy-go{width:20px;height:20px;flex:none;color:var(--muted)}
+  #buyForm .sub-lbl{margin:0 0 8px} #buyForm .seg{margin-bottom:12px} #buyAmt{margin-bottom:16px}
+  #buyForm[hidden],#buyRes[hidden]{display:none}
+  .ig-row select{flex:1;min-width:0;text-align:right;text-align-last:right;background-color:transparent;border:0;box-shadow:none;padding-top:10px;padding-bottom:10px;font-size:var(--fs-2)}
+  .ig-row input.switch{flex:0 0 51px;min-width:51px;padding:0;background:var(--l3)}
+  .ig-row b{font-weight:600;text-align:right}
+  #buyRes{display:grid;gap:12px} #buyRes>*{margin:0}
+  .buy-ans{display:flex;gap:12px;align-items:flex-start;padding:var(--pad);border-radius:var(--r-2);background:color-mix(in srgb,var(--c) 13%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 32%,transparent)}
+  .buy-ans svg{width:24px;height:24px;flex:none;color:var(--c)}
+  .buy-h{font-size:var(--fs-3);font-weight:650;letter-spacing:-.02em;line-height:1.25;color:var(--c);margin-bottom:4px}
+  .buy-ans .caption{font-size:var(--fs-2);color:var(--text)}
+  #buyRes .ok{--c:var(--green)} #buyRes .warn{--c:#f2b45a} #buyRes .bad{--c:var(--red)}
+  #bdBuy .ig-row,#bdBuy .ig-row>span{font-size:var(--fs-2)}
+  .buy-list .caption{margin-bottom:4px}
+  .buy-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:baseline;gap:6px 10px;padding:10px 0}
+  .buy-row+.buy-row{border-top:1px solid rgba(255,255,255,.06)}
+  .buy-m{font-weight:500} .buy-row small{font-size:var(--fs-1);color:var(--muted)} .buy-row b{font-weight:650}
+  .buy-row.warn b,.buy-row.bad b{color:var(--c)}
+  .buy-bar{grid-column:1/-1;height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+  .buy-bar i{display:block;height:100%;border-radius:3px;background:var(--c)}
+  .buy-row.same{opacity:.6}
+  .buy-daily>span{flex:1;min-width:0;padding:10px 0} .buy-daily small{display:block;font-size:var(--fs-1);font-weight:400;color:var(--muted);margin-top:2px}
 </style>
 </head>
 <body>
@@ -1716,6 +1743,12 @@
         <div class="tip" id="balTip" hidden></div>
       </div>
     </div>
+
+      <button type="button" class="card full buy-card" id="buyCard">
+        <span class="avatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 13H6z"/><path d="M9 10V6.5a3 3 0 0 1 6 0V10"/></svg></span>
+        <span class="buy-tx"><span class="t">Posso comprar?</span><span class="caption">Teste uma compra e veja como ficam os próximos meses</span></span>
+        <svg class="buy-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
 
       <button type="button" class="card com-card" id="comCard" aria-label="Abrir compromissos ativos">
         <div class="com-txt">
@@ -2062,6 +2095,32 @@
       <button type="button" class="x-btn" id="comClose" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div id="comBody"></div>
+  </div>
+</div>
+
+<!-- ===== Posso comprar? ===== -->
+<div class="backdrop" id="bdBuy">
+  <div class="sheet com-sheet" role="dialog" aria-labelledby="buyTitle">
+    <div class="sheet-top">
+      <h2 id="buyTitle">Posso comprar?</h2>
+      <button type="button" class="x-btn" id="buyClose" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <form id="buyForm" novalidate>
+      <label class="sub-lbl" for="buyAmt">Quanto custa?</label>
+      <input class="amount-input num" id="buyAmt" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off">
+      <div class="sub-lbl">Como você pagaria?</div>
+      <div class="seg" id="buySeg"><button type="button" data-k="card">Cartão</button><button type="button" data-k="acc">Pix ou conta</button></div>
+      <div class="ig">
+        <label class="ig-row" id="buyCardRow"><span>Cartão</span><select id="buyCardSel"></select></label>
+        <label class="ig-row" id="buyInstRow"><span>Parcelas</span><select id="buyInst"></select></label>
+        <label class="ig-row" id="buyAccRow"><span>Pagar com</span><select id="buyAcc"></select></label>
+        <label class="ig-row" for="buySplit"><span id="buySplitLbl">Dividir</span><input type="checkbox" class="switch" id="buySplit"></label>
+      </div>
+      <div class="obj-calc">Nada é registrado. É só uma simulação.</div>
+      <div class="err" id="buyErr"></div>
+      <button type="submit" class="btn primary wide">Ver o que muda</button>
+    </form>
+    <div id="buyRes" hidden></div>
   </div>
 </div>
 
@@ -4745,6 +4804,148 @@
       ...group("Parcelamentos de cartão", L.inst, `${brl(sum(L.inst))} em ${monAbbr(sel ? sel.k : mk)}`));
   }
   $("comCard").addEventListener("click", openCom);
+  // ---------- Posso comprar? (simulação: nada é gravado até "Registrar esta compra") ----------
+  // Sobra de cada mês = o mesmo saldo do Resumo (monthLeft), com contas fixas e parcelas projetadas até lá,
+  // menos (opcional) a média dos gastos do dia a dia que ainda não foram lançados naquele mês.
+  let buyKind = "card", buyDaily = true;
+  const buyMonth = k => { const n = keyLabel(k, {month:"long"}); return k < shiftKey(todayISO().slice(0,7), 12) ? n : `${n} de ${k.slice(0,4)}`; };   // só mostra o ano quando o nome do mês se repete
+  const buyCap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  // gastos avulsos do mês (sem contas fixas, parcelas nem acertos), pela sua parte quando a divisão conta no saldo
+  function dailySpend(mk, items, splits){
+    const mine = (t, c) => profile.divInBalance && isSplit(t) ? c - shareOf(c, pctOf(t)) : c;
+    let v = 0;
+    for (const t of cashTxs(mk)) if (t.type === "out" && !t.fixed && !isSettle(t) && instOf(t) === 1) v += mine(t, t.cents);
+    for (const i of items) if (i.key === mk && i.of === 1 && !i.tx.fixed) v += mine(i.tx, i.cents);
+    if (profile.divInBalance) for (const i of splits) if (i.key === mk && i.who === "her" && i.of === 1 && !i.tx.fixed) v += i.share;
+    return Math.max(0, v);
+  }
+  function simulateBuy({cents, card, n, split}){
+    const nowK = todayISO().slice(0,7), first = card ? invoiceKeyFor(todayISO(), card) : nowK;
+    const count = Math.max(6, n), lastK = shiftKey(first, count - 1), keep = txs;
+    const parts = splitCents(cents, n).map(c => split && profile.divInBalance ? c - shareOf(c, 50) : c);
+    let rows, avg = 0, base = [];
+    try {
+      txs = [...ownTxs, ...fixedTxs(lastK), ...partnerFixedTxs(lastK)];
+      const items = cardItems(), splits = splitItems();
+      base = [1, 2, 3].map(i => shiftKey(nowK, -i)).map(k => ({k, v: dailySpend(k, items, splits)})).filter(x => x.v > 0);
+      avg = base.length ? Math.round(base.reduce((s, x) => s + x.v, 0) / base.length) : 0;
+      const [y, m] = nowK.split("-").map(Number), dim = daysIn(y, m), daysLeft = dim - new Date().getDate();
+      rows = Array.from({length: count}, (_, i) => {
+        const k = shiftKey(first, i), {inC} = monthTotals(k, items);
+        let daily = Math.max(0, avg - dailySpend(k, items, splits));
+        if (k === nowK) daily = Math.min(daily, Math.round(avg * daysLeft / dim));
+        return {k, inC, left: monthLeft(k), daily, buy: parts[i] || 0};
+      });
+    } finally { txs = keep; }
+    return {rows, avg, base, first};
+  }
+  const buyState = (r, daily) => {
+    const was = r.left - (daily ? r.daily : 0), now = was - r.buy;
+    return {...r, was, now, st: now < 0 ? "bad" : now < r.inC * .1 ? "warn" : "ok"};
+  };
+  function readBuy(){
+    const card = buyKind === "card" ? profile.cards.find(c => c.id === $("buyCardSel").value) || null : null;
+    return {cents: parseCents($("buyAmt").value), card, n: card ? Number($("buyInst").value) || 1 : 1, split: $("buySplit").checked, account: $("buyAcc").value};
+  }
+  function paintBuy(){
+    const hasCards = profile.cards.length > 0;
+    if (!hasCards) buyKind = "acc";
+    $("buySeg").hidden = !hasCards;
+    segOn("#buySeg", "k", buyKind);
+    $("buyCardRow").hidden = $("buyInstRow").hidden = buyKind !== "card";
+    $("buyAccRow").hidden = buyKind === "card";
+    const {cents} = readBuy();
+    [...$("buyInst").options].forEach(o => { const n = Number(o.value); o.textContent = n === 1 ? "À vista (1x)" : cents > 0 ? `${n}x de ${brl(Math.round(cents / n))}` : `${n}x`; });
+  }
+  function buyStep(result){ $("buyForm").hidden = result; $("buyRes").hidden = !result; $("bdBuy").querySelector(".sheet").scrollTop = 0; }
+  function openBuy(){
+    const pick = (sel, opts) => { const cur = sel.value; sel.replaceChildren(...opts); if (opts.some(o => o.value === cur)) sel.value = cur; };
+    pick($("buyCardSel"), profile.cards.map(c => h("option", {value:c.id, text:c.name})));
+    pick($("buyAcc"), accts().map(a => h("option", {value:a, text:a})));
+    if (!$("buyInst").options.length) for (let n = 1; n <= MAX_INST; n++) $("buyInst").append(h("option", {value:String(n)}));
+    $("buyInst").value = "1"; $("buyAmt").value = ""; $("buySplit").checked = false; $("buyErr").textContent = "";
+    $("buySplitLbl").textContent = `Dividir com ${nameL()} (50%)`;
+    paintBuy(); buyStep(false);
+    $("bdBuy").classList.add("open"); setTimeout(() => $("buyAmt").focus(), 60);
+  }
+  const closeBuy = () => $("bdBuy").classList.remove("open");
+  function renderBuy(){
+    const b = readBuy(), sim = simulateBuy(b), rows = sim.rows.map(r => buyState(r, buyDaily)), hit = rows.filter(r => r.buy > 0);
+    const fits = list => list.every(r => r.now >= 0 || r.was < 0);
+    const worst = hit.reduce((a, r) => r.now < a.now ? r : a, hit[0]);
+    const bad = hit.filter(r => r.now < 0), broke = hit.filter(r => r.now < 0 && r.was >= 0);
+    const list = ks => ks.length > 3 ? `${ks.length} meses` : ks.map(r => buyMonth(r.k)).join(", ").replace(/, ([^,]*)$/, " e $1");
+    let st, title, text;
+    if (bad.length){
+      st = "bad"; title = bad.length === 1 ? `Não cabe em ${buyMonth(bad[0].k)}` : `Não cabe em ${list(bad)}`;
+      text = broke.length ? `Em ${buyMonth(worst.k)} faltariam ${brl(-worst.now)}.` : `${bad.length === 1 ? "Esse mês já ficaria" : "Esses meses já ficariam"} no vermelho antes desta compra. Em ${buyMonth(worst.k)} faltariam ${brl(-worst.now)}.`;
+    } else if (hit.some(r => r.st === "warn")){
+      st = "warn"; title = `Cabe, mas ${buyMonth(worst.k)} fica apertado`; text = `Em ${buyMonth(worst.k)} devem sobrar só ${brl(worst.now)}.`;
+    } else { st = "ok"; title = "Cabe no seu orçamento"; text = hit.length > 1 ? `O mês mais apertado é ${buyMonth(worst.k)}, com ${brl(worst.now)} de sobra.` : `Em ${buyMonth(worst.k)} ainda devem sobrar ${brl(worst.now)}.`; }
+    const face = b.card && b.card.limit ? cardFaceInfo(b.card, todayISO().slice(0,7), cardItems()) : null;
+    const free = face ? b.card.limit - face.tot - face.future - b.cents : null, over = free != null && free < 0;
+    if (over && st !== "bad"){ st = "bad"; title = `Passa do limite do ${b.card.name}`; text = `Os meses comportam a compra, mas faltam ${brl(-free)} de limite no cartão.`; }
+    // não cabe: procura o menor número de parcelas em que nenhum mês fica negativo por causa da compra
+    let tip = null;
+    if (broke.length && !over && profile.cards.length){
+      const card = b.card || profile.cards.find(c => c.id === $("buyCardSel").value) || profile.cards[0];
+      const cf = card.limit ? cardFaceInfo(card, todayISO().slice(0,7), cardItems()) : null;
+      if (!cf || card.limit - cf.tot - cf.future >= b.cents) for (let n = b.card ? b.n + 1 : 1; n <= MAX_INST && b.cents >= n; n++){
+        if (fits(simulateBuy({...b, card, n}).rows.map(r => buyState(r, buyDaily)).filter(r => r.buy > 0))){ tip = {card, n}; break; }
+      }
+    }
+    const max = Math.max(1, ...rows.map(r => Math.max(r.was, r.now)));
+    const ico = {ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>', warn:'<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.3v.2"/>', bad:'<path d="M7 7l10 10M17 7L7 17"/>'}[st];
+    const svg = svgEl("svg", {viewBox:"0 0 24 24", fill:"none", stroke:"currentColor", "stroke-width":2.2, "stroke-linecap":"round", "stroke-linejoin":"round", "aria-hidden":"true"}); svg.innerHTML = ico;
+    const kv = (a, v, cls) => h("div", {class:"ig-row"}, h("span", {text:a}), h("b", {class:"num" + (cls ? " " + cls : ""), text:v}));
+    const daily = sim.avg ? h("label", {class:"ig-row buy-daily"},
+      h("span", {}, "Contar gastos do dia a dia", h("small", {text:`média de ${brl(sim.avg)} por mês (${sim.base.map(x => mon(x.k)).reverse().join(", ")}), fora contas fixas e parcelas`})),
+      h("input", {type:"checkbox", class:"switch", id:"buyDaily"})) : null;
+    $("buyRes").replaceChildren(...[
+      h("div", {class:"buy-ans " + st, role:"status"}, svg, h("div", {}, h("div", {class:"buy-h", text:title}), h("div", {class:"caption", text}))),
+      tip ? h("button", {type:"button", class:"btn ghost wide", id:"buyTip", text:`${b.card || tip.n > 1 ? `Em ${tip.n}x` : "À vista"} no ${tip.card.name} caberia. Ver`}) : null,
+      rows.some(r => r.inC === 0) ? h("div", {class:"obj-calc", text:"Há meses sem nenhuma receita prevista. Cadastre seu salário em Config › Salário e receitas fixas para a conta ficar certa."}) : null,
+      h("div", {class:"card buy-list"}, h("div", {class:"t", text:"Quanto deve sobrar em cada mês"}),
+        h("div", {class:"caption", text: sim.avg && buyDaily ? "Já descontando sua média de gastos do dia a dia" : "Só com o que já está lançado, sem gastos do dia a dia"}),
+        ...rows.map(r => h("div", {class:"buy-row " + r.st + (r.buy ? "" : " same")},
+          h("span", {class:"buy-m", text:buyCap(buyMonth(r.k))}),
+          h("small", {class:"num", text: r.buy ? `era ${brl(r.was)}` : "não muda"}),
+          h("b", {class:"num", text:brl(r.now)}),
+          h("span", {class:"buy-bar"}, h("i", {style:`width:${r.now < 0 ? 100 : Math.max(2, r.now / max * 100)}%`}))))),
+      h("div", {class:"ig"},
+        kv("Compra", b.n > 1 ? `${b.n}x de ${brl(Math.round(b.cents / b.n))}` : brl(b.cents)),
+        b.split ? kv("Sua parte", brl(b.cents - shareOf(b.cents, 50))) : null,
+        kv(b.card ? "Primeira cobrança" : "Sai da conta", b.card ? `fatura de ${buyMonth(sim.first)}` : `hoje, ${b.account}`),
+        free != null ? kv("Limite livre depois", brl(free), free < 0 ? "negc" : "") : null,
+        daily),
+      over && bad.length ? h("div", {class:"err", text:`Também passa do limite do ${b.card.name}.`}) : null,
+      h("div", {class:"obj-calc", text:"Conta com o que já está no app: salário e receitas fixas, contas, parcelas e a divisão."}),
+      h("button", {type:"button", class:"btn primary wide", id:"buyBack", text:"Mudar valor ou parcelas"}),
+      h("button", {type:"button", class:"btn ghost wide", id:"buyReg", text:"Registrar esta compra"})].filter(Boolean));
+    if (tip) $("buyTip").addEventListener("click", () => { buyKind = "card"; $("buyCardSel").value = tip.card.id; $("buyInst").value = String(tip.n); paintBuy(); renderBuy(); });
+    if (daily){ $("buyDaily").checked = buyDaily; $("buyDaily").addEventListener("change", e => { buyDaily = e.target.checked; renderBuy(); }); }
+    $("buyBack").addEventListener("click", () => buyStep(false));
+    $("buyReg").addEventListener("click", () => {
+      closeBuy(); openForm(null, b.split ? "split" : "me");
+      $("fAmount").value = centsInput(b.cents); $("fDate").value = todayISO();
+      $("fAcc").value = b.card ? "card:" + b.card.id : b.account; fInst.value = String(b.n);
+      updateHints();
+    });
+  }
+  $("buyCard").addEventListener("click", openBuy);
+  $("buyClose").addEventListener("click", closeBuy);
+  $("bdBuy").addEventListener("click", e => { if (e.target === $("bdBuy")) closeBuy(); });
+  document.querySelectorAll("#buySeg button").forEach(x => x.addEventListener("click", () => { buyKind = x.dataset.k; paintBuy(); }));
+  $("buyAmt").addEventListener("input", () => { $("buyErr").textContent = ""; paintBuy(); });
+  $("buyForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const b = readBuy();
+    if (!(b.cents > 0)){ $("buyErr").textContent = "Informe o valor."; return $("buyAmt").focus(); }
+    if (b.cents < b.n) return $("buyErr").textContent = "Valor pequeno demais para esse número de parcelas.";
+    if (document.activeElement) document.activeElement.blur();
+    renderBuy(); buyStep(true);
+  });
+
   $("comClose").addEventListener("click", closeCom);
   $("bdCom").addEventListener("click", e => { if (e.target === $("bdCom")) closeCom(); });
 
@@ -4864,7 +5065,7 @@
     const objectives = profile.objectives.map(o => o.id === svObj.id ? {...o, moves: [...o.moves, mv]} : o);
     if (await saveProfile({...profile, objectives})){ toast(svKind === "in" ? `${brl(c)} guardado em ${svObj.name}` : `${brl(c)} retirado de ${svObj.name}`); closeSave(); render(); }
   });
-  document.addEventListener("keydown", e => { if (e.key === "Escape"){ closeCom(); closeObj(); closeSave(); } });
+  document.addEventListener("keydown", e => { if (e.key === "Escape"){ closeBuy(); closeCom(); closeObj(); closeSave(); } });
 
   // anel pequeno de progresso (metas e objetivos)
   function ringMini(frac, label){
