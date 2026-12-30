@@ -1670,8 +1670,9 @@
   .buy-ans .caption{font-size:var(--fs-2);color:var(--text)}
   #buyRes .ok{--c:var(--green)} #buyRes .warn{--c:#f2b45a} #buyRes .bad{--c:var(--red)}
   #bdBuy .ig-row,#bdBuy .ig-row>span{font-size:var(--fs-2)}
-  .buy-list .caption{margin:8px 0 4px} .buy-list .seg{display:flex;margin-top:10px} .buy-list .seg button{flex:1;padding-left:6px;padding-right:6px;white-space:nowrap}
+  .buy-list .caption{margin:8px 0 4px} .buy-pick .seg{display:flex} .buy-pick .caption{margin:8px 4px 0} .buy-pick .seg button{flex:1;padding-left:6px;padding-right:6px;white-space:nowrap}
   .buy-gd{grid-column:1/-1}
+  .buy-bar{display:flex} .buy-bar i{flex:none} .buy-bar i.done{background:rgba(255,255,255,.38);border-radius:3px 0 0 3px} .buy-bar i.done+i{border-radius:0 3px 3px 0}
   .buy-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:baseline;gap:6px 10px;padding:10px 0}
   .buy-row+.buy-row{border-top:1px solid rgba(255,255,255,.06)}
   .buy-m{font-weight:500} .buy-row small{font-size:var(--fs-1);color:var(--muted)} .buy-row b{font-weight:650}
@@ -4820,18 +4821,20 @@
   $("comCard").addEventListener("click", openCom);
   // ---------- Posso comprar? (simulação: nada é gravado até "Registrar esta compra") ----------
   // Sobra de cada mês = o mesmo saldo do Resumo (monthLeft), com contas fixas e parcelas projetadas até lá,
-  // menos o que ainda deve ser gasto naquele mês, conforme a escolha (buyBase):
-  //   avg = média dos seus gastos avulsos · goals = suas metas cumpridas (categoria sem meta entra pela média) · none = só o lançado
+  // conforme a escolha (buyBase):
+  //   avg = desconta a média dos seus gastos avulsos · none = só o que já está programado
+  //   goals = só o programado, comparando a parcela com a meta de gastos da categoria; as metas de guardar não são gasto:
+  //           entram como consequência (a sobra ainda cobre o que você quer guardar?)
   let buyKind = "card", buyBase = "avg";
   try { const v = localStorage.getItem("mf-buy-base"); if (["avg","goals","none"].includes(v)) buyBase = v; } catch (e) {}
   const buyMonth = k => { const n = keyLabel(k, {month:"long"}); return k < shiftKey(todayISO().slice(0,7), 12) ? n : `${n} de ${k.slice(0,4)}`; };   // só mostra o ano quando o nome do mês se repete
   const buyCap = t => t.charAt(0).toUpperCase() + t.slice(1);
   // o que sai do seu bolso no mês (fatura do mês + conta + sua parte no que a outra pessoa pagou)
-  function monthOut(mk, items, splits){
-    const out = [], mine = (t, c) => profile.divInBalance && isSplit(t) ? c - shareOf(c, pctOf(t)) : c;
+  function monthOut(mk, items, splits, own = profile.divInBalance){   // own = só a sua parte
+    const out = [], mine = (t, c) => own && isSplit(t) ? c - shareOf(c, pctOf(t)) : c;
     for (const t of cashTxs(mk)) if (t.type === "out" && !isSettle(t)) out.push({cat:t.cat, c:mine(t, t.cents), loose: !t.fixed && instOf(t) === 1});
     for (const i of items) if (i.key === mk) out.push({cat:i.tx.cat, c:mine(i.tx, i.cents), loose: i.of === 1 && !i.tx.fixed});
-    if (profile.divInBalance) for (const i of splits) if (i.key === mk && i.who === "her") out.push({cat:i.tx.cat, c:i.share, loose: i.of === 1 && !i.tx.fixed});
+    if (own) for (const i of splits) if (i.key === mk && i.who === "her") out.push({cat:i.tx.cat, c:i.share, loose: i.of === 1 && !i.tx.fixed});
     return out;
   }
   const buySum = (list, ok) => Math.max(0, list.reduce((s, x) => s + (ok(x) ? x.c : 0), 0));
@@ -4840,15 +4843,9 @@
     const full = splitCents(cents, n), mineOf = c => split ? c - shareOf(c, 50) : c;
     const parts = full.map(c => profile.divInBalance ? mineOf(c) : c);
     const goals = (profile.goals || []).filter(g => !(isInvest(g) && g.source === "left") && (g.cats || []).length);
-    // metas usadas na projeção: a de grupo maior vale quando uma categoria está em mais de uma
-    const covered = new Set(), used = [];
-    if (mode === "goals") for (const g of [...goals].sort((a, b) => b.cats.length - a.cats.length)){
-      const cats = g.cats.filter(c => !covered.has(c)); if (!cats.length) continue;
-      cats.forEach(c => covered.add(c)); used.push({g, cats});
-    }
     try {
       rebuildTxs(lastK);
-      const items = cardItems(), splits = splitItems(), free = x => x.loose && !covered.has(x.cat);
+      const items = cardItems(), splits = splitItems(), free = x => x.loose;
       const base = [1, 2, 3].map(i => shiftKey(nowK, -i)).map(k => ({k, list: monthOut(k, items, splits)})).filter(x => buySum(x.list, y => y.loose) > 0);
       const avg = base.length ? Math.round(base.reduce((t, x) => t + buySum(x.list, free), 0) / base.length) : 0;
       const [y, m] = nowK.split("-").map(Number), dim = daysIn(y, m), rest = (dim - new Date().getDate()) / dim;
@@ -4856,25 +4853,21 @@
         const k = shiftKey(first, i), {inC} = monthTotals(k, items), list = monthOut(k, items, splits);
         // no mês atual só falta gastar a parte dos dias que restam
         const cap = v => k === nowK ? Math.round(v * rest) : v;
-        const need = extra => {
-          if (mode === "none") return 0;
-          let t = Math.min(cap(avg), Math.max(0, avg - buySum(list, free)));
-          for (const {g, cats} of used){ const lim = goalLimit(g, k) || 0;
-            t += Math.min(cap(lim), Math.max(0, lim - buySum(list, x => cats.includes(x.cat)) - (cats.includes(cat) ? extra : 0))); }
-          return t;
-        };
-        const left = monthLeft(k), was = left - need(0), now = left - buy - need(buy);
-        return {k, inC, buy, was, now, st: now < 0 ? "bad" : now < inC * .1 ? "warn" : "ok"};
+        const daily = mode === "avg" ? Math.min(cap(avg), Math.max(0, avg - buySum(list, free))) : 0;
+        // quanto as metas de guardar/investir ainda pedem neste mês (o que já foi lançado nelas já saiu da sobra)
+        const save = mode !== "goals" ? 0 : (profile.goals || []).filter(isInvest).reduce((t, g) => {
+          const lim = goalLimit(g, k) || 0;
+          return t + (g.source === "left" ? lim : Math.max(0, lim - buySum(list, x => (g.cats || []).includes(x.cat))));
+        }, 0);
+        const left = monthLeft(k), was = left - daily, now = was - buy;
+        return {k, inC, buy, was, now, save, st: now < 0 ? "bad" : now < save + inC * .1 ? "warn" : "ok"};
       });
-      // metas de gasto com a categoria da compra: mesma conta da tela de Metas (mês da compra, +1 por parcela)
+      // metas de gasto com a categoria da compra, nos mesmos meses das parcelas: já programado + parcela contra o limite
       const checks = !cat ? [] : goals.filter(g => !isInvest(g) && g.cats.includes(cat)).map(g => ({g, months: full.map((c, i) => {
-        const k = shiftKey(nowK, i), by = {};
-        for (const x of spendItems(k)) by[x.cat] = (by[x.cat] || 0) + x.cents;
-        return {k, lim: goalLimit(g, k) || 0, before: g.cats.reduce((t, x) => t + Math.max(0, by[x] || 0), 0), add: mineOf(c)};
+        const k = shiftKey(first, i);
+        return {k, lim: goalLimit(g, k) || 0, before: buySum(monthOut(k, items, splits, true), x => g.cats.includes(x.cat)), add: mineOf(c)};
       }).filter(x => x.lim > 0)})).filter(x => x.months.length);
-      const saves = (profile.goals || []).filter(g => isInvest(g) && g.source === "left")
-        .map(g => ({g, miss: rows.filter(r => goalLimit(g, r.k) > 0 && r.now < goalLimit(g, r.k))}));
-      return {rows, avg, base, first, checks, saves, usedGoals: used.length};
+      return {rows, avg, base, first, checks};
     } finally { txs = keep; }
   }
   function readBuy(){
@@ -4921,13 +4914,22 @@
     const face = b.card && b.card.limit ? cardFaceInfo(b.card, todayISO().slice(0,7), cardItems()) : null;
     const free = face ? b.card.limit - face.tot - face.future - b.cents : null, over = free != null && free < 0;
     if (over && st !== "bad"){ st = "bad"; title = `Passa do limite do ${b.card.name}`; text = `Os meses comportam a compra, mas faltam ${brl(-free)} de limite no cartão.`; }
-    // no modo metas, passar de uma meta também vira aviso
-    const past = sim.checks.map(c => ({g:c.g, over:c.months.filter(x => x.before + x.add > x.lim)})).filter(x => x.over.length);
-    const missed = sim.saves.filter(x => x.miss.length);
-    if (buyBase === "goals" && st !== "bad" && (past.length || missed.length)){
-      st = "warn";
-      if (past.length){ const o = past[0].over[0]; title = `Cabe, mas passa da meta ${past[0].g.name}`; text = `Em ${buyMonth(o.k)} a meta passaria ${brl(o.before + o.add - o.lim)} do limite.`; }
-      else { const o = missed[0].miss[0]; title = `Cabe, mas não bate a meta ${missed[0].g.name}`; text = `Em ${buyMonth(o.k)} sobrariam ${brl(o.now)}, e a meta é ${brl(goalLimit(missed[0].g, o.k))}.`; }
+    // ----- modo metas: a parcela dentro da meta de gastos e o efeito no que você quer guardar -----
+    const byGoals = buyBase === "goals", savers = (profile.goals || []).filter(isInvest);
+    const saveNm = savers.length === 1 ? savers[0].name : "suas metas de guardar";
+    const goalMonths = sim.checks.flatMap(({g, months}) => months.map(x => ({...x, g, left: x.lim - x.before - x.add})));
+    const tight = goalMonths.filter(x => x.left < x.lim * .2), low = goalMonths.length ? goalMonths.reduce((a, x) => x.left / x.lim < a.left / a.lim ? x : a) : null;
+    const lost = rows.filter(r => r.save && r.now < r.save && r.was >= r.save);   // só a compra tira a meta de guardar do lugar
+    const never = rows.filter(r => r.save && r.was < r.save);
+    const thin = rows.filter(r => r.save && r.now >= r.save && r.now < r.save + r.inC * .1).sort((a, b) => (a.now - a.save) - (b.now - b.save))[0];
+    if (byGoals && st !== "bad"){
+      const risk = savers.length ? ` Isso aumenta o risco de não conseguir cumprir ${savers.length === 1 ? `a meta ${saveNm}` : saveNm}.` : "";
+      if (low && low.left < 0){ st = "warn"; title = `Passa da meta ${low.g.name}`; text = low.before >= low.lim ? `Em ${buyMonth(low.k)} essa meta já está toda comprometida antes desta compra, e ficaria ${brl(-low.left)} acima do limite.${risk}` : `Em ${buyMonth(low.k)}, somando o que já está programado, ficaria ${brl(-low.left)} acima do limite.${risk}`; }
+      else if (lost.length){ const r = lost.reduce((a, x) => x.now - x.save < a.now - a.save ? x : a); st = "warn"; title = `Compromete ${savers.length === 1 ? `a meta ${saveNm}` : saveNm}`; text = `Em ${buyMonth(r.k)} sobrariam ${brl(r.now)}, e você quer guardar ${brl(r.save)}.`; }
+      else if (tight.length){ st = "warn"; title = `Cabe, mas a meta ${low.g.name} fica no limite`; text = `Em ${buyMonth(low.k)} restariam só ${brl(low.left)} para o resto dos gastos dessa meta.${risk}`; }
+      else if (thin){ st = "warn"; title = `Cabe, mas deixa ${buyMonth(thin.k)} sem folga`; text = `Depois de guardar ${brl(thin.save)}, ficariam só ${brl(thin.now - thin.save)} para tudo o que ainda não está programado.${risk}`; }
+      else if (low){ st = "ok"; title = `Cabe na meta ${low.g.name}`; text = `No mês mais apertado, ${buyMonth(low.k)}, ainda restam ${brl(low.left)} nessa meta.`; }
+      else { st = "ok"; title = "Cabe no seu orçamento"; text = `Em ${buyMonth(worst.k)} devem sobrar ${brl(worst.now)}, com o que já está programado.`; }
     }
     // não cabe: procura o menor número de parcelas em que nenhum mês fica negativo por causa da compra
     let tip = null;
@@ -4942,38 +4944,40 @@
     const ico = {ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>', warn:'<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.3v.2"/>', bad:'<path d="M7 7l10 10M17 7L7 17"/>'}[st];
     const svg = svgEl("svg", {viewBox:"0 0 24 24", fill:"none", stroke:"currentColor", "stroke-width":2.2, "stroke-linecap":"round", "stroke-linejoin":"round", "aria-hidden":"true"}); svg.innerHTML = ico;
     const kv = (a, v, cls) => h("div", {class:"ig-row"}, h("span", {text:a}), h("b", {class:"num" + (cls ? " " + cls : ""), text:v}));
-    const baseNote = buyBase === "none" ? "Só com o que já está lançado."
-      : buyBase === "goals" ? (sim.usedGoals ? `Contando que você cumpre suas metas.${sim.avg ? ` Categorias sem meta entram pela média (${brl(sim.avg)} por mês).` : ""}`
-                                             : hasGoals ? "Suas metas não têm limite por categoria, então entra a média dos gastos." : "Você ainda não tem metas. Crie em Análise › Metas.")
-      : sim.avg ? `Descontando sua média de ${brl(sim.avg)} por mês em gastos do dia a dia (${sim.base.map(x => mon(x.k)).reverse().join(", ")}).` : "Ainda não há meses anteriores para calcular a média.";
-    const goalRows = [
-      ...sim.checks.map(({g, months}) => {
-        const over = months.filter(x => x.before + x.add > x.lim), x = over[0] || months.reduce((a, z) => z.lim - z.before - z.add < a.lim - a.before - a.add ? z : a);
-        const tot = x.before + x.add, left = x.lim - tot;
-        return h("div", {class:"buy-row " + (over.length ? "bad" : left < x.lim * .1 ? "warn" : "ok")},
-          h("span", {class:"buy-m", text:g.name}), h("small", {text:buyMonth(x.k)}), h("b", {class:"num", text: left < 0 ? `passa ${brl(-left)}` : `restam ${brl(left)}`}),
-          h("span", {class:"buy-bar"}, h("i", {style:`width:${Math.min(100, tot / x.lim * 100)}%`})),
-          h("small", {class:"buy-gd num", text:`já lançado ${brl(x.before)} + compra ${brl(x.add)} = ${brl(tot)} de ${brl(x.lim)}` + (over.length > 1 ? `. Passa em ${over.length} meses` : "")}));
-      }),
-      ...(buyBase === "goals" ? sim.saves : []).map(({g, miss}) => h("div", {class:"buy-row " + (miss.length ? "warn" : "ok")},
-        h("span", {class:"buy-m", text:g.name}), h("small", {}), h("b", {text: miss.length ? (miss.length === 1 ? `não bate em ${buyMonth(miss[0].k)}` : `não bate em ${miss.length} meses`) : "continua batendo"})))];
+    const baseNote = buyBase === "none" ? "Só com o que já está programado."
+      : byGoals ? (hasGoals ? "Usa só os gastos já programados e confere se a parcela cabe na sua meta. Não supõe que você vá gastar o limite." : "Você ainda não tem metas. Crie em Análise › Metas.")
+      : sim.avg ? `Desconta sua média de ${brl(sim.avg)} por mês em gastos do dia a dia (${sim.base.map(x => mon(x.k)).reverse().join(", ")}).` : "Ainda não há meses anteriores para calcular a média.";
+    const pc = v => `${Math.max(0, Math.min(100, v * 100))}%`;
+    const goalCards = sim.checks.map(({g, months}) => h("div", {class:"card buy-list"},
+      h("div", {class:"t", text:`Meta ${g.name}`}),
+      h("div", {class:"caption", text:`Limite de ${brl(months[0].lim)} por mês. Cinza: já programado. Colorido: esta compra.`}),
+      ...months.map(x => { const left = x.lim - x.before - x.add;
+        return h("div", {class:"buy-row " + (left < 0 ? "bad" : left < x.lim * .2 ? "warn" : "ok")},
+          h("span", {class:"buy-m", text:buyCap(buyMonth(x.k))}),
+          h("small", {}),
+          h("b", {class:"num", text: left < 0 ? `passa ${brl(-left)}` : `restam ${brl(left)}`}),
+          h("span", {class:"buy-bar"}, h("i", {class:"done", style:`width:${pc(x.before / Math.max(x.lim, x.before + x.add))}`}), h("i", {style:`width:${pc(x.add / Math.max(x.lim, x.before + x.add))}`})),
+          h("small", {class:"buy-gd num", text:`programado ${brl(x.before)} + compra ${brl(x.add)}`})); })));
     $("buyRes").replaceChildren(...[
       h("div", {class:"buy-ans " + st, role:"status"}, svg, h("div", {}, h("div", {class:"buy-h", text:title}), h("div", {class:"caption", text}))),
       tip ? h("button", {type:"button", class:"btn ghost wide", id:"buyTip", text:`${b.card || tip.n > 1 ? `Em ${tip.n}x` : "À vista"} no ${tip.card.name} caberia. Ver`}) : null,
       rows.some(r => r.inC === 0) ? h("div", {class:"obj-calc", text:"Há meses sem nenhuma receita prevista. Cadastre seu salário em Config › Salário e receitas fixas para a conta ficar certa."}) : null,
-      h("div", {class:"card buy-list"}, h("div", {class:"t", text: rows.length > 1 ? "Quanto deve sobrar em cada mês" : "Quanto deve sobrar no mês"}),
+      h("div", {class:"buy-pick"},
         h("div", {class:"seg mini", id:"buyBase", role:"group", "aria-label":"O que considerar"},
           ...[["avg","Média de gastos"],["goals","Minhas metas"],["none","Só o lançado"]].map(([k, t]) => h("button", {type:"button", "data-b":k, class: k === buyBase ? "on" : "", text:t}))),
-        h("div", {class:"caption", text:baseNote}),
+        h("div", {class:"caption", text:baseNote})),
+      byGoals && hasGoals && !b.cat ? h("button", {type:"button", class:"btn ghost wide", id:"buyAskCat", text:"Escolher a categoria para conferir a meta"}) : null,
+      byGoals && b.cat && hasGoals && !sim.checks.length ? h("div", {class:"obj-calc", text:`A categoria ${b.cat} não está em nenhuma meta de gastos.`}) : null,
+      ...(byGoals ? goalCards : []),
+      h("div", {class:"card buy-list"}, h("div", {class:"t", text: rows.length > 1 ? "Quanto deve sobrar em cada mês" : "Quanto deve sobrar no mês"}),
+        byGoals && rows.some(r => r.save) ? h("div", {class:"caption", text: never.length ? `Em ${never.length === 1 ? buyMonth(never[0].k) : `${never.length} meses`}, ${saveNm} já não caberia antes desta compra.` : `Embaixo de cada mês, quanto fica livre depois de separar ${saveNm}.`}) : null,
         ...rows.map(r => h("div", {class:"buy-row " + r.st},
           h("span", {class:"buy-m", text:buyCap(buyMonth(r.k))}),
-          h("small", {class:"num", text: r.now === r.was ? "já dentro da meta" : `era ${brl(r.was)}`}),
+          h("small", {class:"num", text:`era ${brl(r.was)}`}),
           h("b", {class:"num", text:brl(r.now)}),
-          h("span", {class:"buy-bar"}, h("i", {style:`width:${r.now < 0 ? 100 : Math.max(2, r.now / max * 100)}%`}))))),
-      goalRows.length ? h("div", {class:"card buy-list"}, h("div", {class:"t", text:"Suas metas com esta compra"}),
-        sim.checks.length && b.card && sim.first !== todayISO().slice(0,7) ? h("div", {class:"caption", text:`A meta conta no mês da compra; a fatura vem em ${buyMonth(sim.first)}.`}) : null, ...goalRows) : null,
-      buyBase === "goals" && hasGoals && !b.cat ? h("div", {class:"obj-calc", text:"Escolha a categoria da compra para conferir se ela passa da meta."}) : null,
-      buyBase === "goals" && b.cat && hasGoals && !sim.checks.length ? h("div", {class:"obj-calc", text:`A categoria ${b.cat} não está em nenhuma meta de gastos.`}) : null,
+          h("span", {class:"buy-bar"}, h("i", {style:`width:${r.now < 0 ? 100 : Math.max(2, r.now / max * 100)}%`})),
+          r.save ? h("small", {class:"buy-gd num", text: r.now >= r.save ? `guardando ${brl(r.save)}, ficam ${brl(r.now - r.save)} livres` : `para guardar ${brl(r.save)} faltariam ${brl(r.save - r.now)}`}) : null))),
+      ...(byGoals ? [] : goalCards),
       h("div", {class:"ig"},
         kv("Compra", b.n > 1 ? `${b.n}x de ${brl(Math.round(b.cents / b.n))}` : brl(b.cents)),
         b.split ? kv("Sua parte", brl(b.cents - shareOf(b.cents, 50))) : null,
@@ -4984,6 +4988,7 @@
       h("button", {type:"button", class:"btn primary wide", id:"buyBack", text:"Mudar valor ou parcelas"}),
       h("button", {type:"button", class:"btn ghost wide", id:"buyReg", text:"Registrar esta compra"})].filter(Boolean));
     if (tip) $("buyTip").addEventListener("click", () => { buyKind = "card"; $("buyCardSel").value = tip.card.id; $("buyInst").value = String(tip.n); paintBuy(); renderBuy(); });
+    if ($("buyAskCat")) $("buyAskCat").addEventListener("click", () => { buyStep(false); $("buyCat").focus(); });
     $("buyBase").querySelectorAll("button").forEach(x => x.addEventListener("click", () => {
       buyBase = x.dataset.b; try { localStorage.setItem("mf-buy-base", buyBase); } catch (e) {}
       renderBuy();
